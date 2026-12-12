@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Panel del profesor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>Ayuntamiento · Panel del profesor</small></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" href="profe-examenes.html">📝 Exámenes</a><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs">
+      <button data-tab="grupos" class="active">Grupos</button>
+      <button data-tab="alumnos">Alumnos</button>
+      <button data-tab="materiales">Materiales</button>
+    </nav>
+
+    <!-- GRUPOS -->
+    <section id="tab-grupos" class="tab active">
+      <form id="group-form" class="card inline-form">
+        <input id="group-name" placeholder="Nombre del grupo, ej. 2°B" required maxlength="40">
+        <button class="btn btn-primary">Crear grupo</button>
+      </form>
+      <div id="group-list" class="list"></div>
+    </section>
+
+    <!-- ALUMNOS -->
+    <section id="tab-alumnos" class="tab">
+      <div class="card">
+        <h2>Crear cuentas</h2>
+        <label>Grupo <select id="new-group" class="group-select"></select></label>
+        <label>Nombres de los alumnos (uno por línea)
+          <textarea id="new-names" rows="7" placeholder="Ana López&#10;Carlos Ruiz Pérez"></textarea>
+        </label>
+        <button id="preview-btn" class="btn">Generar usuarios y contraseñas</button>
+        <div id="preview"></div>
+      </div>
+      <div class="card">
+        <h2>Alumnos</h2>
+        <label>Ver grupo <select id="filter-group" class="group-select"></select></label>
+        <div id="student-list" class="list"></div>
+      </div>
+    </section>
+
+    <!-- MATERIALES -->
+    <section id="tab-materiales" class="tab">
+      <form id="material-form" class="card">
+        <h2 id="material-form-title">Nuevo material</h2>
+        <div class="row">
+          <label>Título <input id="m-title" required maxlength="100"></label>
+          <label>Unidad <input id="m-unit" required maxlength="40" placeholder="Unit 1" list="units"></label>
+        </div>
+        <datalist id="units"></datalist>
+        <div class="row">
+          <label>Tipo
+            <select id="m-type">
+              <option value="pdf">📄 Documento / PDF</option>
+              <option value="video">🎬 Video</option>
+              <option value="audio">🎧 Audio</option>
+              <option value="link">🔗 Página web</option>
+            </select>
+          </label>
+          <label>Link <input id="m-url" type="url" required placeholder="https://drive.google.com/…"></label>
+        </div>
+        <label>Descripción <textarea id="m-desc" rows="2" maxlength="300"></textarea></label>
+        <fieldset><legend>Visible para</legend><div id="m-groups" class="checks"></div></fieldset>
+        <p id="m-error" class="error"></p>
+        <div class="actions">
+          <button class="btn btn-primary" type="submit">Guardar</button>
+          <button type="button" id="m-cancel" class="btn btn-ghost" hidden>Cancelar edición</button>
+        </div>
+      </form>
+      <div id="material-list" class="list"></div>
+    </section>
+  </main>
+
+  <div id="print-area"></div>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

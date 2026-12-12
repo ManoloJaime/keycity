@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Exámenes (profesor)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/escuela.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>Ayuntamiento · Exámenes</small></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" href="admin.html">← Panel</a><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
+  </header>
+
+  <main class="container">
+    <!-- LISTA -->
+    <section id="view-list">
+      <div class="title-row"><h1>Exámenes y prácticas</h1><button id="new-exam" class="btn btn-primary">+ Nuevo</button></div>
+      <div id="exam-list" class="list"><p class="muted">Cargando…</p></div>
+    </section>
+
+    <!-- EDITOR -->
+    <section id="view-editor" hidden>
+      <button class="btn btn-ghost btn-sm back">← Volver</button>
+      <div class="card mt">
+        <h2 id="ed-heading">Nuevo examen</h2>
+        <div id="ed-warning" class="notice" hidden>Ya hay alumnos que presentaron este examen. Cambiar o borrar preguntas puede afectar sus calificaciones.</div>
+        <div class="row">
+          <label>Título <input id="e-title" maxlength="100" placeholder="Unit 3 – Past simple"></label>
+          <label>Unidad <input id="e-unit" maxlength="40" placeholder="Unit 3"></label>
+        </div>
+        <div class="row3">
+          <label>Tipo
+            <select id="e-mode">
+              <option value="exam">📝 Examen (cuenta; lo calificas tú)</option>
+              <option value="practice">🎯 Práctica (calificación instantánea)</option>
+            </select>
+          </label>
+          <label id="e-time-wrap">Tiempo límite en minutos (0 = sin límite)
+            <input id="e-time" type="number" min="0" max="180" value="20">
+          </label>
+          <label class="check-inline"><input type="checkbox" id="e-shuffle" checked> Preguntas y opciones en orden aleatorio</label>
+        </div>
+        <fieldset><legend>Grupos</legend><div id="e-groups" class="checks"></div></fieldset>
+      </div>
+
+      <div id="e-questions"></div>
+
+      <div class="card add-bar">
+        <strong>Agregar pregunta:</strong>
+        <button class="btn btn-sm" data-add="mc">☑️ Opción múltiple</button>
+        <button class="btn btn-sm" data-add="fill">✏️ Completar</button>
+        <button class="btn btn-sm" data-add="match">🔀 Relacionar</button>
+      </div>
+      <p id="e-error" class="error"></p>
+      <div class="save-bar"><button id="e-save" class="btn btn-primary">Guardar</button></div>
+    </section>
+
+    <!-- RESULTADOS -->
+    <section id="view-results" hidden>
+      <button class="btn btn-ghost btn-sm back">← Volver</button>
+      <div class="title-row mt"><div><h1 id="r-title"></h1><p id="r-meta" class="muted"></p></div>
+        <div class="actions">
+          <button id="r-toggle" class="btn"></button>
+          <button id="r-csv" class="btn">Descargar CSV</button>
+          <button id="r-publish" class="btn btn-primary"></button>
+        </div>
+      </div>
+      <div class="card table-wrap"><table id="r-table" class="results"></table></div>
+      <p class="muted small">Haz clic en un alumno para ver sus respuestas y corregir a mano (por ejemplo, aceptar otra forma de escribir una respuesta).</p>
+      <div id="r-detail"></div>
+    </section>
+  </main>
+
+  <script type="module" src="js/profe-examenes.js"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, SITE_NAME, USER_DOMAIN } from "./firebase-config.js";
+
+export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);
+export { firebaseConfig, SITE_NAME, USER_DOMAIN };
+
+// "anal42" -> "anal42@alumnos.keycity.app"; un correo completo se deja igual (profesor)
+export function toEmail(input) {
+  const v = input.trim().toLowerCase();
+  return v.includes("@") ? v : `${v}@${USER_DOMAIN}`;
+}
+
+export function waitForUser() {
+  return new Promise(res => {
+    const off = onAuthStateChanged(auth, u => { off(); res(u); });
+  });
+}
+
+export async function getProfile(uid) {
+  const s = await getDoc(doc(db, "users", uid));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+
+const halt = () => new Promise(() => {}); // detiene la página mientras redirige
+
+// Protege una página: solo deja pasar al rol indicado ("teacher" o "student")
+export async function requireRole(role) {
+  const user = await waitForUser();
+  if (!user) { location.replace("index.html"); return halt(); }
+  let profile = null;
+  try { profile = await getProfile(user.uid); } catch (e) { console.error(e); }
+  if (!profile || profile.active !== true) {
+    await signOut(auth);
+    location.replace("index.html?e=inactiva");
+    return halt();
+  }
+  if (profile.role !== role) {
+    location.replace(profile.role === "teacher" ? "admin.html" : "app.html");
+    return halt();
+  }
+  return { user, profile };
+}
+
+export async function logout() {
+  await signOut(auth);
+  location.replace("index.html");
+}
+
+export function applySiteName() {
+  document.querySelectorAll(".site-name").forEach(el => (el.textContent = SITE_NAME));
+  document.title = document.title.replace("Key City", SITE_NAME);
+}
+
+export const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Convierte links de YouTube / Drive / Docs en versión incrustable; null = abrir en pestaña nueva
+export function embedUrl(url) {
+  try {
+    const u = new URL(url);
+    if (u.hostname.endsWith("youtube.com") && u.searchParams.get("v"))
+      return `https://www.youtube-nocookie.com/embed/${u.searchParams.get("v")}`;
+    if (u.hostname === "youtu.be")
+      return `https://www.youtube-nocookie.com/embed${u.pathname}`;
+    const f = u.pathname.match(/\/file\/d\/([^/]+)/);
+    if (u.hostname === "drive.google.com" && f)
+      return `https://drive.google.com/file/d/${f[1]}/preview`;
+    const d = u.pathname.match(/^\/(document|presentation|spreadsheets)\/d\/([^/]+)/);
+    if (u.hostname === "docs.google.com" && d)
+      return `https://docs.google.com/${d[1]}/d/${d[2]}/preview`;
+  } catch (e) { /* link inválido */ }
+  return null;
+}

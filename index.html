@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Entrar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page">
+  <div class="stars" aria-hidden="true"></div>
+  <main class="login-wrap">
+    <div class="sign-post">
+      <h1 class="site-name">Key City</h1>
+      <p>Your English neighborhood</p>
+    </div>
+    <form id="login-form" class="card login-card">
+      <label>Usuario
+        <input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <label>Contraseña
+        <input id="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn btn-primary" type="submit">Entrar a la ciudad</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </main>
+  <div class="skyline" aria-hidden="true"></div>
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

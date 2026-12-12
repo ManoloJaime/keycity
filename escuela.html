@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · La Escuela</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/escuela.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span></div>
+    <div class="who"><span id="coins" class="coins">🪙 0</span><span id="who" class="mono"></span><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
+  </header>
+
+  <main class="container">
+    <nav class="districts" aria-label="Zonas de la ciudad">
+      <a class="district" href="app.html">📚 <span>Biblioteca<small>Materiales</small></span></a>
+      <a class="district here" href="escuela.html">🏫 <span>La Escuela<small>Exámenes</small></span></a>
+      <span class="district soon">🏙️ <span>La Plaza<small>Chat · pronto</small></span></span>
+    </nav>
+
+    <h2>Exámenes</h2>
+    <div id="exams" class="grid"><p class="empty">Cargando…</p></div>
+    <h2 class="mt">Prácticas</h2>
+    <p class="muted">No cuentan para tu calificación: practica las veces que quieras.</p>
+    <div id="practices" class="grid"></div>
+  </main>
+
+  <script type="module" src="js/escuela.js"></script>
+</body>
+</html>
