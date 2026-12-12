@@ -1,12 +1,11 @@
-// 1) Pega aquí la configuración de tu app web de Firebase
-//    (Consola de Firebase → Configuración del proyecto → Tus apps → SDK config)
+// 1) Configuración del proyecto de Firebase keycity-afb7b
 export const firebaseConfig = {
-  apiKey: "PEGA_AQUI",
-  authDomain: "PEGA_AQUI.firebaseapp.com",
-  projectId: "PEGA_AQUI",
-  storageBucket: "PEGA_AQUI.appspot.com",
-  messagingSenderId: "PEGA_AQUI",
-  appId: "PEGA_AQUI"
+  apiKey: "AIzaSyCCPTxiVP8H9ncsuJLmRufVRowTjo4b1v8",
+  authDomain: "keycity-afb7b.firebaseapp.com",
+  projectId: "keycity-afb7b",
+  storageBucket: "keycity-afb7b.firebasestorage.app",
+  messagingSenderId: "828937687141",
+  appId: "1:828937687141:web:a7663b981b70ec955cb68c"
 };
 
 // 2) Nombre de la ciudad (aparece en todo el sitio)
