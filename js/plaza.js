@@ -1,0 +1,451 @@
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js";
+import {
+  getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
+  onDisconnect, serverTimestamp, query, limitToLast
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const { user, profile } = await requireRole(["student", "teacher"]);
+const isT = profile.role === "teacher";
+const uid = user.uid;
+const rtdb = getDatabase(app);
+const $ = id => document.getElementById(id);
+applySiteName();
+
+// ================= Ajustes =================
+const PALETTE = ["#e4572e", "#f3a712", "#29bf12", "#1fa2ff", "#7b2cbf", "#ff5d8f", "#00a6a6", "#8d6346", "#4361ee", "#2b2d42"];
+const CATS = { greet: "👋 Greetings", ask: "❓ Questions", answer: "💬 Answers", react: "😄 Reactions", school: "📚 School" };
+const DEFAULT_PHRASES = [
+  ["greet", "Hi! 👋"], ["greet", "Hello everyone!"], ["greet", "Good morning!"], ["greet", "Welcome!"], ["greet", "See you later!"], ["greet", "Bye! 👋"],
+  ["ask", "How are you?"], ["ask", "What's your favorite food?"], ["ask", "What's your favorite song?"], ["ask", "Do you want to play?"],
+  ["ask", "Can you help me?"], ["ask", "What did you do today?"], ["ask", "Do you like video games?"], ["ask", "Where are you?"],
+  ["answer", "I'm fine, thanks!"], ["answer", "I'm tired 😴"], ["answer", "Yes, sure!"], ["answer", "No, thanks."], ["answer", "I don't know 🤔"],
+  ["answer", "Me too!"], ["answer", "I like pizza 🍕"], ["answer", "I like music 🎧"], ["answer", "I'm at the fountain ⛲"],
+  ["react", "Cool! 😎"], ["react", "Awesome! 🤩"], ["react", "LOL 😂"], ["react", "Wow! 😮"], ["react", "Nice job! 👏"],
+  ["react", "Oops! 😅"], ["react", "Thank you! 🙏"], ["react", "Sorry! 🙇"],
+  ["school", "I finished my homework ✅"], ["school", "The exam was easy!"], ["school", "The exam was hard 😬"],
+  ["school", "Let's study together 📚"], ["school", "Follow me! ➡️"], ["school", "Let's go to the café ☕"]
+];
+
+// Filtro: groserías comunes (se revisa el texto normalizado) y datos de contacto / redes
+const BAD = [/\bpendej/, /\bput[oa]s?\b/, /\bverg(a|as|azo)\b/, /\bching/, /\bcabron/, /\bculer/, /\bmierd/, /\bjot[oa]s?\b/,
+  /\bmaric/, /\bpinch[ei]/, /\bmamad/, /\bestupid/, /\bidiota/, /\bimbecil/, /\bnaco/, /\bfuck/, /\bshit/, /\bbitch/,
+  /\bdick\b/, /\bbastard/, /\bass(hole)?\b/, /\bsex(o|y|ual)?\b/, /\bporn/, /\bnudes?\b/, /\bkys\b/, /\bkill (yourself|urself)/, /\bmatate\b/];
+const CONTACT = /(https?:\/\/|www\.|\.(com|net|org|mx|gg|ly|io)\b|@\w|\d[\d\s.-]{6,}\d|\b(insta|instagram|whats|whatsapp|wsp|wa\.me|snap|snapchat|tiktok|discord|telegram|facebook|fb|roblox|free ?fire|dm|md)\b)/i;
+let extraWords = [];
+const normalize = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/\$/g, "s");
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const isBad = t => { const n = normalize(t); return BAD.some(r => r.test(n)) || extraWords.some(w => new RegExp(`\\b${escRe(w)}`).test(n)); };
+const hasContact = t => CONTACT.test(t);
+
+// Zona caminable (coordenadas virtuales 1000 × 600)
+const WALK = { x0: 40, x1: 960, y0: 345, y1: 560 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ================= Estado =================
+let offset = 0;
+onValue(ref(rtdb, ".info/serverTimeOffset"), s => (offset = s.val() || 0));
+const now = () => Date.now() + offset;
+
+let myName = "", myColor = PALETTE[[...uid].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+let phrases = {};
+let room = null, inRoom = false, settings = {}, mySanction = null;
+let listeners = [];
+let online = {}, sanctionsAll = {}, members = {};
+let cooldown = false, recheckTimer = null;
+const els = new Map();
+
+// ================= Cabecera =================
+$("logout").onclick = async () => { await exitRoom(); logout(); };
+$("who").textContent = isT ? (profile.displayName || "Profe") : profile.username;
+if (isT) {
+  $("coins").hidden = true;
+  $("districts").hidden = true;
+  $("back-panel").hidden = false;
+  $("teacher-panel").hidden = false;
+  $("t-clear").hidden = false;
+} else $("coins").textContent = `🪙 ${profile.coins ?? 0}`;
+
+const overlay = html => { $("overlay").innerHTML = html; $("overlay").hidden = !html; };
+const status = t => ($("chat-status").textContent = t || "");
+
+// ================= Avatares =================
+function avatarSvg() {
+  return `<svg class="body" viewBox="0 0 60 80" aria-hidden="true">
+    <ellipse cx="30" cy="77" rx="17" ry="3.5" fill="rgba(0,0,0,.22)"/>
+    <rect x="17" y="66" width="9" height="10" rx="4" fill="#23263a"/><rect x="34" y="66" width="9" height="10" rx="4" fill="#23263a"/>
+    <path d="M9 44 C9 18 51 18 51 44 L51 62 C51 72 9 72 9 62 Z" fill="var(--c)"/>
+    <path d="M14 40 C15 28 24 23 31 23" stroke="rgba(255,255,255,.35)" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="23" cy="42" rx="5.5" ry="6.5" fill="#fff"/><ellipse cx="39" cy="42" rx="5.5" ry="6.5" fill="#fff"/>
+    <circle cx="25" cy="43" r="2.8" fill="#1e2030"/><circle cx="41" cy="43" r="2.8" fill="#1e2030"/>
+    <path d="M25 54 Q31 59 37 54" stroke="#1e2030" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <g class="cap"><path d="M12 30 C14 14 46 14 48 30 Z" fill="#16794a"/><rect x="40" y="26" width="16" height="5" rx="2.5" fill="#16794a"/><circle cx="30" cy="20" r="3" fill="#ffc83d"/></g>
+  </svg>`;
+}
+
+function placeAvatar(id, p) {
+  let el = els.get(id), first = false;
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "avatar";
+    el.innerHTML = `<div class="bubble" hidden></div>${avatarSvg()}<div class="tag"></div>`;
+    $("avatars").append(el);
+    els.set(id, el);
+    first = true;
+  }
+  const px = el._x ?? p.x, py = el._y ?? p.y;
+  const dist = Math.hypot(p.x - px, p.y - py);
+  const secs = first ? 0 : Math.max(0.15, dist / 260);
+  el.style.transitionDuration = `${secs}s`;
+  el.style.left = `${p.x / 10}%`;
+  el.style.top = `${p.y / 6}%`;
+  el.style.zIndex = Math.round(p.y);
+  el.style.setProperty("--c", p.color);
+  if (p.x !== px) el.classList.toggle("left", p.x < px);
+  if (dist > 1) {
+    el.classList.add("walking");
+    clearTimeout(el._wt);
+    el._wt = setTimeout(() => el.classList.remove("walking"), secs * 1000);
+  }
+  el.classList.toggle("teacher", !!p.teacher);
+  el.classList.toggle("me", id === uid);
+  el.querySelector(".tag").textContent = p.teacher ? `⭐ ${p.name}` : p.name;
+  el._x = p.x; el._y = p.y;
+}
+
+function dropAvatar(id) { els.get(id)?.remove(); els.delete(id); }
+
+function showBubble(id, text) {
+  const el = els.get(id);
+  if (!el) return;
+  const b = el.querySelector(".bubble");
+  b.textContent = text;
+  b.hidden = false;
+  clearTimeout(b._t);
+  b._t = setTimeout(() => (b.hidden = true), 6000);
+}
+
+// ================= Mensajes =================
+function msgText(m) {
+  if (m.kind === "phrase") return phrases[m.p]?.text ?? "💬";
+  const t = m.text ?? "";
+  if (!isT && (isBad(t) || hasContact(t))) return "••••";
+  return t;
+}
+
+function addLog(key, m) {
+  const flagged = m.kind === "text" && (isBad(m.text ?? "") || hasContact(m.text ?? ""));
+  const time = new Date(m.t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  const line = document.createElement("div");
+  line.className = `log-line${flagged && isT ? " flagged" : ""}`;
+  line.dataset.key = key;
+  line.innerHTML = `${isT ? `<span class="time">${time}</span>` : ""}<b>${esc(m.name)}:</b> ${esc(msgText(m))}` +
+    (isT ? ` <button class="del" data-del="${key}" title="Borrar mensaje">✕</button>` : "");
+  const log = $("log");
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.append(line);
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+
+async function send(part) {
+  if (!inRoom || !room || cooldown) return;
+  if (!isT && mySanction?.mutedUntil > now()) return status("🔇 Estás silenciado por ahora.");
+  const g = room;
+  const key = push(ref(rtdb, `rooms/${g}/messages`)).key;
+  cooldown = true;
+  setTimeout(() => (cooldown = false), 2100);
+  try {
+    await update(ref(rtdb), {
+      [`rooms/${g}/messages/${key}`]: { uid, name: myName, t: serverTimestamp(), ...part },
+      [`rooms/${g}/last/${uid}`]: serverTimestamp()
+    });
+    status("");
+  } catch (e) {
+    console.error(e);
+    status("No se pudo enviar. Espera un momento e intenta de nuevo.");
+  }
+}
+
+// ================= Entrar / salir del cuarto =================
+const playerRef = () => ref(rtdb, `rooms/${room}/players/${uid}`);
+
+async function enterAsPlayer() {
+  if (inRoom || !room) return;
+  try {
+    await onDisconnect(playerRef()).remove();
+    const spot = { x: 500 + (Math.random() * 300 - 150), y: 520 + Math.random() * 35 };
+    await set(playerRef(), { x: Math.round(spot.x), y: Math.round(spot.y), name: myName, color: myColor, ...(isT ? { teacher: true } : {}) });
+    inRoom = true;
+    overlay("");
+  } catch (e) {
+    console.error(e);
+    overlay("🚧 Todavía no tienes acceso a La Plaza.<br><small>Pídele a tu profe que la abra.</small>");
+  }
+}
+
+async function exitAsPlayer() {
+  if (!inRoom || !room) return;
+  inRoom = false;
+  const r = playerRef();
+  await remove(r).catch(() => {});
+  await onDisconnect(r).cancel().catch(() => {});
+}
+
+async function exitRoom() {
+  await exitAsPlayer();
+  listeners.forEach(off => off());
+  listeners = [];
+  els.forEach((_, id) => dropAvatar(id));
+  $("log").innerHTML = "";
+  online = {};
+}
+
+async function joinRoom(g) {
+  await exitRoom();
+  room = g;
+  if (!g) return overlay("Elige un grupo.");
+  const base = `rooms/${g}`;
+  const denied = e => { console.error(e); overlay("🚧 Todavía no tienes acceso a La Plaza.<br><small>Pídele a tu profe que la abra.</small>"); };
+  const playersRef = ref(rtdb, `${base}/players`);
+  listeners.push(
+    onChildAdded(playersRef, s => placeAvatar(s.key, s.val()), denied),
+    onChildChanged(playersRef, s => placeAvatar(s.key, s.val())),
+    onChildRemoved(playersRef, s => { dropAvatar(s.key); if (s.key === uid) inRoom = false; })
+  );
+  if (isT) listeners.push(onValue(playersRef, s => { online = s.val() || {}; renderPeople(); }));
+
+  const since = now();
+  const msgs = query(ref(rtdb, `${base}/messages`), limitToLast(isT ? 300 : 40));
+  listeners.push(
+    onChildAdded(msgs, s => {
+      const m = s.val();
+      addLog(s.key, m);
+      if (m.t > since - 1000) showBubble(m.uid, msgText(m));
+    }),
+    onChildRemoved(msgs, s => $("log").querySelector(`[data-key="${s.key}"]`)?.remove())
+  );
+  listeners.push(onValue(ref(rtdb, `settings/${g}`), s => { settings = s.val() || {}; applyState(); }, denied));
+}
+
+// Decide si el alumno puede estar en la plaza y qué controles ve
+function applyState() {
+  clearTimeout(recheckTimer);
+  const t = now();
+  const kicked = !isT && mySanction?.kickedUntil > t;
+  const muted = !isT && mySanction?.mutedUntil > t;
+  const hhmm = ms => new Date(ms - offset).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+
+  if (isT) {
+    $("t-open").checked = !!settings.open;
+    $("t-free").checked = !!settings.freeChat;
+    enterAsPlayer();
+  } else if (!settings.open) {
+    exitAsPlayer();
+    overlay("🔒 La Plaza está cerrada.<br><small>Tu profe la abre en horario de clase.</small>");
+  } else if (kicked) {
+    exitAsPlayer();
+    overlay(`🚪 Tu profe te pidió salir de La Plaza un rato.<br><small>Puedes volver a las ${hhmm(mySanction.kickedUntil)}.</small>`);
+  } else enterAsPlayer();
+
+  $("text-form").hidden = !(isT || settings.freeChat);
+  $("phrases-btn").disabled = !isT && (!settings.open || kicked || muted);
+  $("text-input").disabled = muted;
+  status(muted ? `🔇 Estás silenciado hasta las ${hhmm(mySanction.mutedUntil)}.` : "");
+
+  // Volver a revisar cuando termine una sanción
+  const ends = [mySanction?.kickedUntil, mySanction?.mutedUntil].filter(x => x > t);
+  if (ends.length) recheckTimer = setTimeout(applyState, Math.min(...ends) - t + 500);
+}
+
+// Caminar: toca el piso
+$("room").addEventListener("click", e => {
+  if (!inRoom || e.target.closest(".room-overlay")) return;
+  const r = $("room").getBoundingClientRect();
+  const x = Math.round(clamp(((e.clientX - r.left) / r.width) * 1000, WALK.x0, WALK.x1));
+  const y = Math.round(clamp(((e.clientY - r.top) / r.height) * 600, WALK.y0, WALK.y1));
+  update(playerRef(), { x, y }).catch(console.error);
+});
+
+// ================= Frases =================
+let currentCat = "greet";
+function renderPhrasePanel() {
+  const cats = Object.keys(CATS).filter(c => Object.values(phrases).some(p => p.cat === c));
+  if (!cats.includes(currentCat)) currentCat = cats[0];
+  $("phrase-tabs").innerHTML = cats.map(c => `<button class="chip ${c === currentCat ? "active" : ""}" data-cat="${c}">${CATS[c]}</button>`).join("");
+  $("phrase-list").innerHTML = sortedPhrases().filter(([, p]) => p.cat === currentCat)
+    .map(([k, p]) => `<button class="phrase" data-p="${k}">${esc(p.text)}</button>`).join("") || `<p class="muted">Sin frases.</p>`;
+}
+const sortedPhrases = () => Object.entries(phrases).sort((a, b) => (a[1].o ?? 999) - (b[1].o ?? 999) || a[0].localeCompare(b[0]));
+
+$("phrases-btn").onclick = () => { $("phrase-panel").hidden = !$("phrase-panel").hidden; renderPhrasePanel(); };
+$("phrase-tabs").addEventListener("click", e => { if (e.target.dataset.cat) { currentCat = e.target.dataset.cat; renderPhrasePanel(); } });
+$("phrase-list").addEventListener("click", e => {
+  const p = e.target.dataset.p;
+  if (!p) return;
+  send({ kind: "phrase", p });
+  $("phrase-panel").hidden = true;
+});
+
+$("text-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = $("text-input").value.trim().replace(/\s+/g, " ");
+  if (!text) return;
+  if (!isT && hasContact(text)) return status("🙅 No compartas redes sociales, links ni datos de contacto.");
+  if (!isT && isBad(text)) return status("🙅 Ese mensaje tiene palabras no permitidas.");
+  send({ kind: "text", text });
+  $("text-input").value = "";
+});
+
+// ================= Color del personaje =================
+function renderColors() {
+  $("colors").innerHTML = PALETTE.map(c => `<button class="swatch ${c === myColor ? "on" : ""}" style="--c:${c}" data-color="${c}" aria-label="Color ${c}"></button>`).join("");
+}
+$("colors").addEventListener("click", async e => {
+  const c = e.target.dataset.color;
+  if (!c) return;
+  myColor = c;
+  renderColors();
+  await set(ref(rtdb, `avatars/${uid}`), { color: c }).catch(console.error);
+  if (inRoom) update(playerRef(), { color: c }).catch(console.error);
+});
+
+// ================= Datos compartidos =================
+onValue(ref(rtdb, "phrases"), s => { phrases = s.val() || {}; renderPhrasePanel(); if (isT) renderTeacherPhrases(); });
+onValue(ref(rtdb, "filterWords"), s => {
+  const raw = s.val() || "";
+  extraWords = raw.split(",").map(w => normalize(w.trim())).filter(Boolean);
+  if (isT && document.activeElement !== $("t-words")) $("t-words").value = raw;
+});
+
+// ================= Profesor =================
+const shortName = n => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : p[0] || "Alumno"; };
+
+async function syncMembers() {
+  const us = await getDocs(fsQuery(collection(db, "users"), where("role", "==", "student")));
+  const m = {};
+  us.forEach(d => {
+    const s = d.data();
+    m[d.id] = { name: shortName(s.displayName || s.username), groupId: s.groupId || "", active: s.active === true, role: "student" };
+  });
+  m[uid] = { name: `Teacher ${String(profile.displayName || "").split(" ")[0]}`.trim(), groupId: "", active: true, role: "teacher" };
+  await set(ref(rtdb, "members"), m);
+  members = m;
+}
+
+async function seedPhrases() {
+  const s = await get(ref(rtdb, "phrases"));
+  if (s.exists()) return;
+  const data = {};
+  DEFAULT_PHRASES.forEach(([cat, text], o) => { data[push(ref(rtdb, "phrases")).key] = { cat, text, o }; });
+  await set(ref(rtdb, "phrases"), data);
+}
+
+function renderPeople() {
+  const t = now();
+  const ids = new Set([
+    ...Object.keys(online).filter(id => id !== uid),
+    ...Object.keys(sanctionsAll).filter(id => members[id]?.groupId === room)
+  ]);
+  const hhmm = ms => new Date(ms - offset).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+  $("t-people").innerHTML = [...ids].map(id => {
+    const s = sanctionsAll[id] || {}, here = !!online[id];
+    const flags = [s.mutedUntil > t ? `🔇 hasta ${hhmm(s.mutedUntil)}` : "", s.kickedUntil > t ? `🚪 fuera hasta ${hhmm(s.kickedUntil)}` : ""].filter(Boolean).join(" · ");
+    return `<div class="person ${here ? "" : "away"}">
+      <div><strong>${esc(members[id]?.name ?? online[id]?.name ?? "?")}</strong> ${here ? "🟢" : ""}<div class="muted tiny">${flags}</div></div>
+      <div class="person-actions">
+        <button class="btn btn-sm" data-mute="5" data-id="${id}">🔇 5 min</button>
+        <button class="btn btn-sm" data-mute="15" data-id="${id}">🔇 15</button>
+        <button class="btn btn-sm btn-danger" data-kick="15" data-id="${id}">🚪 Sacar</button>
+        ${flags ? `<button class="btn btn-sm" data-pardon="${id}">✓ Perdonar</button>` : ""}
+      </div></div>`;
+  }).join("") || `<p class="muted tiny">Nadie en la plaza ahora.</p>`;
+}
+
+function renderTeacherPhrases() {
+  $("t-phrases").innerHTML = Object.keys(CATS).map(c => {
+    const list = sortedPhrases().filter(([, p]) => p.cat === c);
+    return `<div class="t-cat"><strong>${CATS[c]}</strong>${list.map(([k, p]) =>
+      `<span class="t-phrase">${esc(p.text)} <button data-delp="${k}" title="Quitar">✕</button></span>`).join("")}</div>`;
+  }).join("");
+}
+
+if (isT) {
+  $("t-phrase-cat").innerHTML = Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  try {
+    await Promise.all([syncMembers(), seedPhrases()]);
+  } catch (e) {
+    console.error(e);
+    overlay("⚠️ No se pudo conectar con Realtime Database.<br><small>Revisa que la hayas creado y que sus reglas estén publicadas.</small>");
+  }
+  const gs = await getDocs(collection(db, "groups"));
+  const groups = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
+  $("t-group").innerHTML = groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("") || `<option value="">Sin grupos</option>`;
+  $("t-group").onchange = () => joinRoom($("t-group").value);
+  onValue(ref(rtdb, "sanctions"), s => { sanctionsAll = s.val() || {}; renderPeople(); });
+
+  $("t-open").onchange = () => update(ref(rtdb, `settings/${room}`), { open: $("t-open").checked });
+  $("t-free").onchange = () => update(ref(rtdb, `settings/${room}`), { freeChat: $("t-free").checked });
+
+  $("t-people").addEventListener("click", async e => {
+    const d = e.target.dataset, id = d.id || d.pardon;
+    if (d.mute) await update(ref(rtdb, `sanctions/${id}`), { mutedUntil: now() + d.mute * 60000 });
+    if (d.kick) {
+      await update(ref(rtdb, `sanctions/${id}`), { kickedUntil: now() + d.kick * 60000 });
+      await remove(ref(rtdb, `rooms/${room}/players/${id}`));
+    }
+    if (d.pardon) await remove(ref(rtdb, `sanctions/${id}`));
+  });
+  setInterval(renderPeople, 30000);
+
+  $("log").addEventListener("click", e => {
+    const k = e.target.dataset.del;
+    if (k) remove(ref(rtdb, `rooms/${room}/messages/${k}`));
+  });
+  $("t-clear").onclick = async () => {
+    if (!confirm("¿Borrar todo el historial del chat de este grupo?")) return;
+    await remove(ref(rtdb, `rooms/${room}/messages`));
+    await remove(ref(rtdb, `rooms/${room}/last`));
+    $("log").innerHTML = "";
+  };
+
+  $("t-phrases").addEventListener("click", e => { const k = e.target.dataset.delp; if (k) remove(ref(rtdb, `phrases/${k}`)); });
+  $("t-phrase-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const text = $("t-phrase-text").value.trim();
+    if (!text) return;
+    await push(ref(rtdb, "phrases"), { cat: $("t-phrase-cat").value, text, o: 1000 + Object.keys(phrases).length });
+    $("t-phrase-text").value = "";
+  });
+  $("t-words-save").onclick = async () => {
+    await set(ref(rtdb, "filterWords"), $("t-words").value.trim());
+    $("t-words-save").textContent = "✓ Guardado";
+    setTimeout(() => ($("t-words-save").textContent = "Guardar"), 1500);
+  };
+
+  myName = members[uid]?.name ?? "Teacher";
+  myColor = (await get(ref(rtdb, `avatars/${uid}`)).catch(() => null))?.val()?.color ?? "#16794a";
+  renderColors();
+  joinRoom($("t-group").value);
+} else {
+  // Alumno
+  if (!profile.groupId) overlay("Todavía no tienes grupo. Avísale a tu profe.");
+  else {
+    try {
+      const me = (await get(ref(rtdb, `members/${uid}`))).val();
+      if (!me) throw new Error("sin acceso");
+      myName = me.name;
+      const av = (await get(ref(rtdb, `avatars/${uid}`))).val();
+      if (av?.color) myColor = av.color;
+      renderColors();
+      onValue(ref(rtdb, `sanctions/${uid}`), s => { mySanction = s.val(); if (room) applyState(); });
+      joinRoom(profile.groupId);
+    } catch (e) {
+      console.error(e);
+      renderColors();
+      overlay("🚧 Todavía no tienes acceso a La Plaza.<br><small>Pídele a tu profe que la abra.</small>");
+    }
+  }
+}
+
+window.addEventListener("pagehide", () => { if (inRoom) remove(playerRef()); });

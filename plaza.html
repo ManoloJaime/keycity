@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · La Plaza</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/escuela.css">
+  <link rel="stylesheet" href="css/plaza.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>La Plaza</small></div>
+    <div class="who">
+      <span id="coins" class="coins">🪙 0</span>
+      <span id="who" class="mono"></span>
+      <a id="back-panel" class="btn btn-ghost btn-sm" href="admin.html" hidden>← Panel</a>
+      <button id="logout" class="btn btn-ghost btn-sm">Salir</button>
+    </div>
+  </header>
+
+  <main class="container wide">
+    <nav id="districts" class="districts" aria-label="Zonas de la ciudad">
+      <a class="district" href="app.html">📚 <span>Biblioteca<small>Materiales</small></span></a>
+      <a class="district" href="escuela.html">🏫 <span>La Escuela<small>Exámenes</small></span></a>
+      <a class="district here" href="plaza.html">🏙️ <span>La Plaza<small>Chat</small></span></a>
+    </nav>
+
+    <div class="plaza-layout">
+      <section class="plaza-main">
+        <div id="room" class="room" role="application" aria-label="La Plaza: toca el piso para caminar">
+          <svg class="room-bg" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3f4"/><stop offset="1" stop-color="#d6f1fb"/></linearGradient>
+              <pattern id="tiles" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="#ecdfc6"/><path d="M0 0H50V50" fill="none" stroke="#d9c8a6" stroke-width="2"/></pattern>
+              <pattern id="win" width="38" height="44" patternUnits="userSpaceOnUse"><rect x="8" y="8" width="22" height="26" rx="3" fill="#cdeaf6" stroke="#ffffff" stroke-width="3"/></pattern>
+              <pattern id="winlit" width="38" height="44" patternUnits="userSpaceOnUse"><rect x="8" y="8" width="22" height="26" rx="3" fill="#fff1b8" stroke="#ffffff" stroke-width="3"/></pattern>
+            </defs>
+            <rect width="1000" height="310" fill="url(#sky)"/>
+            <g fill="#fff" opacity=".85"><ellipse cx="160" cy="45" rx="55" ry="16"/><ellipse cx="200" cy="35" rx="35" ry="16"/><ellipse cx="820" cy="60" rx="60" ry="15"/><ellipse cx="780" cy="50" rx="30" ry="14"/></g>
+            <!-- Edificios de relleno -->
+            <rect x="240" y="140" width="100" height="170" fill="#9aa5b1"/><rect x="250" y="150" width="80" height="140" fill="url(#win)"/>
+            <rect x="660" y="160" width="100" height="150" fill="#7d8ba0"/><rect x="670" y="170" width="80" height="120" fill="url(#winlit)"/>
+            <!-- Biblioteca -->
+            <rect x="20" y="100" width="230" height="210" fill="#c8553d"/><rect x="20" y="90" width="230" height="16" fill="#a8442f"/>
+            <rect x="34" y="114" width="202" height="120" fill="url(#win)"/>
+            <rect x="60" y="238" width="150" height="30" rx="5" fill="#16794a" stroke="#fff" stroke-width="3"/>
+            <text x="135" y="260" text-anchor="middle" font-family="Baloo 2, sans-serif" font-weight="800" font-size="20" fill="#fff">LIBRARY</text>
+            <rect x="115" y="270" width="40" height="40" fill="#5a2e22"/>
+            <!-- Escuela -->
+            <polygon points="320,70 500,10 680,70" fill="#b84a2d"/>
+            <rect x="330" y="70" width="340" height="240" fill="#f2c14e"/>
+            <circle cx="500" cy="48" r="22" fill="#fff" stroke="#23263a" stroke-width="4"/><path d="M500 48V34M500 48L510 54" stroke="#23263a" stroke-width="4" stroke-linecap="round"/>
+            <rect x="346" y="86" width="308" height="132" fill="url(#win)"/>
+            <rect x="420" y="226" width="160" height="32" rx="5" fill="#16794a" stroke="#fff" stroke-width="3"/>
+            <text x="500" y="249" text-anchor="middle" font-family="Baloo 2, sans-serif" font-weight="800" font-size="21" fill="#fff">SCHOOL</text>
+            <rect x="470" y="262" width="60" height="48" fill="#6b3b22"/><line x1="500" y1="262" x2="500" y2="310" stroke="#4d2915" stroke-width="3"/>
+            <!-- Café -->
+            <rect x="750" y="110" width="230" height="200" fill="#4d7ea8"/>
+            <rect x="764" y="124" width="202" height="90" fill="url(#winlit)"/>
+            <g><rect x="750" y="220" width="230" height="26" fill="#fff"/><path d="M750 220h29v26h-29zM808 220h29v26h-29zM866 220h29v26h-29zM924 220h29v26h-29z" fill="#e4572e"/></g>
+            <text x="865" y="285" text-anchor="middle" font-family="Baloo 2, sans-serif" font-weight="800" font-size="26" fill="#ffc83d">CAFÉ</text>
+            <!-- Banqueta y plaza -->
+            <rect y="305" width="1000" height="30" fill="#c4c8ce"/><rect y="330" width="1000" height="6" fill="#a9aeb6"/>
+            <rect y="336" width="1000" height="264" fill="url(#tiles)"/>
+            <!-- Fuente -->
+            <ellipse cx="500" cy="462" rx="118" ry="44" fill="#9aa5b1"/>
+            <ellipse cx="500" cy="456" rx="100" ry="34" fill="#5bc0eb"/>
+            <ellipse cx="480" cy="452" rx="40" ry="8" fill="#a9e3f7" opacity=".7"/>
+            <rect x="490" y="396" width="20" height="58" rx="4" fill="#b8c0ca"/>
+            <ellipse cx="500" cy="398" rx="34" ry="10" fill="#b8c0ca"/>
+            <path d="M500 392c-18-26-38-12-40 6M500 392c18-26 38-12 40 6" stroke="#5bc0eb" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <!-- Árboles -->
+            <g><rect x="102" y="350" width="16" height="50" fill="#7a5230"/><circle cx="110" cy="335" r="40" fill="#3f9b4b"/><circle cx="88" cy="350" r="26" fill="#4cae58"/><circle cx="134" cy="352" r="24" fill="#358a41"/></g>
+            <g><rect x="882" y="350" width="16" height="50" fill="#7a5230"/><circle cx="890" cy="335" r="40" fill="#3f9b4b"/><circle cx="868" cy="352" r="24" fill="#358a41"/><circle cx="912" cy="350" r="26" fill="#4cae58"/></g>
+            <!-- Faroles -->
+            <g fill="#23263a"><rect x="296" y="330" width="7" height="90"/><rect x="286" y="318" width="27" height="18" rx="4"/><rect x="696" y="330" width="7" height="90"/><rect x="686" y="318" width="27" height="18" rx="4"/></g>
+            <rect x="290" y="322" width="19" height="10" rx="2" fill="#ffc83d"/><rect x="690" y="322" width="19" height="10" rx="2" fill="#ffc83d"/>
+            <!-- Bancas -->
+            <g fill="#8d6346"><rect x="160" y="520" width="110" height="12" rx="3"/><rect x="160" y="500" width="110" height="10" rx="3"/><rect x="168" y="532" width="8" height="22"/><rect x="254" y="532" width="8" height="22"/></g>
+            <g fill="#8d6346"><rect x="730" y="520" width="110" height="12" rx="3"/><rect x="730" y="500" width="110" height="10" rx="3"/><rect x="738" y="532" width="8" height="22"/><rect x="824" y="532" width="8" height="22"/></g>
+          </svg>
+          <div id="avatars"></div>
+          <div id="overlay" class="room-overlay" hidden></div>
+        </div>
+
+        <div class="chat-bar">
+          <button id="phrases-btn" class="btn btn-primary">💬 Frases</button>
+          <form id="text-form" class="text-form" hidden>
+            <input id="text-input" maxlength="120" placeholder="Write in English…" autocomplete="off">
+            <button class="btn">Enviar</button>
+          </form>
+          <span id="chat-status" class="chat-status"></span>
+        </div>
+        <div id="phrase-panel" class="card phrase-panel" hidden>
+          <div id="phrase-tabs" class="chips"></div>
+          <div id="phrase-list" class="phrase-list"></div>
+        </div>
+      </section>
+
+      <aside class="plaza-side">
+        <div class="card">
+          <h3>Chat</h3>
+          <div id="log" class="log"></div>
+          <p class="muted tiny">Los mensajes se guardan y tu profe puede verlos. Sé amable 🙂</p>
+          <button id="t-clear" class="btn btn-danger btn-sm" hidden>Borrar historial de este grupo</button>
+        </div>
+
+        <div id="color-card" class="card">
+          <h3>Tu personaje</h3>
+          <div id="colors" class="colors"></div>
+        </div>
+
+        <div id="teacher-panel" hidden>
+          <div class="card">
+            <h3>🛡️ Moderación</h3>
+            <label>Grupo <select id="t-group"></select></label>
+            <label class="switch"><input type="checkbox" id="t-open"> Plaza abierta para este grupo</label>
+            <label class="switch"><input type="checkbox" id="t-free"> Chat libre (además de frases)</label>
+            <h4>Alumnos</h4>
+            <div id="t-people" class="people"></div>
+          </div>
+          <div class="card">
+            <h3>💬 Frases</h3>
+            <div id="t-phrases" class="t-phrases"></div>
+            <form id="t-phrase-form" class="t-phrase-form">
+              <select id="t-phrase-cat"></select>
+              <input id="t-phrase-text" maxlength="80" placeholder="Nueva frase en inglés" required>
+              <button class="btn btn-sm btn-primary">Agregar</button>
+            </form>
+          </div>
+          <div class="card">
+            <h3>🚫 Palabras bloqueadas extra</h3>
+            <p class="muted tiny">Además de la lista incluida. Sepáralas con comas.</p>
+            <textarea id="t-words" rows="3"></textarea>
+            <button id="t-words-save" class="btn btn-sm">Guardar</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="js/plaza.js"></script>
+</body>
+</html>

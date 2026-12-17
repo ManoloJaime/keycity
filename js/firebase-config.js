@@ -5,7 +5,9 @@ export const firebaseConfig = {
   projectId: "keycity-afb7b",
   storageBucket: "keycity-afb7b.firebasestorage.app",
   messagingSenderId: "828937687141",
-  appId: "1:828937687141:web:a7663b981b70ec955cb68c"
+  appId: "1:828937687141:web:a7663b981b70ec955cb68c",
+  // Realtime Database (La Plaza). Si tu base está en otra región, copia aquí la URL que muestra la consola.
+  databaseURL: "https://keycity-afb7b-default-rtdb.firebaseio.com"
 };
 
 // 2) Nombre de la ciudad (aparece en todo el sitio)

@@ -27,7 +27,7 @@ export async function getProfile(uid) {
 
 const halt = () => new Promise(() => {}); // detiene la página mientras redirige
 
-// Protege una página: solo deja pasar al rol indicado ("teacher" o "student")
+// Protege una página: solo deja pasar al rol indicado ("teacher", "student" o ambos en un arreglo)
 export async function requireRole(role) {
   const user = await waitForUser();
   if (!user) { location.replace("index.html"); return halt(); }
@@ -38,7 +38,7 @@ export async function requireRole(role) {
     location.replace("index.html?e=inactiva");
     return halt();
   }
-  if (profile.role !== role) {
+  if (![].concat(role).includes(profile.role)) {
     location.replace(profile.role === "teacher" ? "admin.html" : "app.html");
     return halt();
   }
