@@ -136,7 +136,7 @@ async function runExam() {
   // Resultados publicados: revisión
   if (att?.published) {
     const pct = Math.round((att.score / att.total) * 100);
-    const fb = Object.fromEntries(qs.map(q => [q.id, { v: att.detail?.[q.id] ?? 0 }]));
+    const fb = Object.fromEntries(qs.map(q => [q.id, { v: att.detail?.[q.id] ?? 0, correct: att.corrections?.[q.id] }]));
     body.innerHTML = `<div class="card result-banner"><div class="big">${att.score} / ${att.total}</div>
       <p>${pct}%${att.coinsAwarded ? ` · ganaste <strong>${att.coinsAwarded} 🪙</strong>` : ""}</p></div>` +
       drawQuestions(qs, att.answers ?? {}, { seed, locked: true, fb });

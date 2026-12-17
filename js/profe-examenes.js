@@ -358,17 +358,19 @@ $("r-toggle").onclick = async () => {
 $("r-publish").onclick = async () => {
   const uids = Object.keys(R.attempts);
   if (!uids.length) return alert("Nadie ha presentado todavía.");
-  if (!confirm(`Se publicarán ${uids.length} calificaciones y se cerrará el examen. Los alumnos verán su puntaje y qué preguntas acertaron (no las respuestas correctas). ¿Continuar?`)) return;
+  if (!confirm(`Se publicarán ${uids.length} calificaciones y se cerrará el examen. Los alumnos verán su puntaje, qué preguntas acertaron y la respuesta correcta de cada una. ¿Continuar?`)) return;
   const btn = $("r-publish");
   btn.disabled = true;
   try {
+    // Respuesta correcta de cada pregunta, en texto, para que el alumno la vea en su revisión
+    const corrections = Object.fromEntries(R.exam.questions.map(q => [q.id, correctText(q, R.key.answers[q.id])]));
     // Lotes de 200 alumnos (2 escrituras por alumno, máximo 500 por lote)
     for (let i = 0; i < uids.length; i += 200) {
       const b = writeBatch(db);
       for (const uid of uids.slice(i, i + 200)) {
         const g = gradeOf(uid), prev = R.attempts[uid].coinsAwarded ?? 0;
         const coins = Math.round(COINS_PER_EXAM * (g.points / g.total));
-        b.update(doc(db, "attempts", `${R.exam.id}_${uid}`), { score: g.points, total: g.total, detail: g.detail, published: true, coinsAwarded: coins });
+        b.update(doc(db, "attempts", `${R.exam.id}_${uid}`), { score: g.points, total: g.total, detail: g.detail, corrections, published: true, coinsAwarded: coins });
         if (coins !== prev) b.update(doc(db, "users", uid), { coins: increment(coins - prev) });
         Object.assign(R.attempts[uid], { score: g.points, total: g.total, detail: g.detail, published: true, coinsAwarded: coins });
       }
