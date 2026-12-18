@@ -148,10 +148,9 @@ td input { padding: .35em .5em; }
 [hidden] { display: none !important; }
 
 /* Personaje 3D por capas (renders) */
-.sprite { position: relative; width: 100%; aspect-ratio: 256 / 320; isolation: isolate; }
+.sprite { position: relative; width: 100%; isolation: isolate; } /* proporción y pies: SPRITES.frame en avatar.js */
 .sprite > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sp-color { background: var(--c); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .sp-shade { mix-blend-mode: multiply; }
-.avatar.has-sprite { width: clamp(64px, 12.5%, 135px); }
-.avatar.has-sprite .sprite { margin-bottom: -29%; } /* los pies quedan a 3/4 de la imagen */
+.avatar.has-sprite { width: clamp(44px, 8.6%, 93px); }
 .avatar.has-sprite.walking .sprite { animation: bob .32s ease-in-out infinite; }

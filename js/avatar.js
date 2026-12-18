@@ -131,7 +131,8 @@ function spritesOn() {
 export const SPRITES = {
   enabled: spritesOn(),
   base: "img/avatar/",
-  v: "1",                                  // súbelo si reemplazas imágenes
+  v: "2",                                  // súbelo si reemplazas imágenes
+  frame: { w: 640, h: 640, feet: 620 },    // tamaño del render y altura (px) donde quedan los pies
   items: new Set(["gorra_roja"])           // accesorios que ya tienen sus 8 renders
 };
 
@@ -147,7 +148,8 @@ export function avatarHtml(look = {}, teacher = false, dir = 0) {
   const acc = ids.filter(id => id && SPRITES.items.has(id))
     .map(id => `<img class="sp-layer" src="${spriteUrl(id, dir)}" alt="">`).join("");
   const mask = `url('${spriteUrl("cuerpo", dir)}')`;
-  return `<div class="sprite">
+  const f = SPRITES.frame;
+  return `<div class="sprite" style="aspect-ratio:${f.w}/${f.h};margin-bottom:-${(((f.h - f.feet) / f.w) * 100).toFixed(2)}%">
     <div class="sp-color" style="-webkit-mask-image:${mask};mask-image:${mask}"></div>
     <img class="sp-layer sp-shade" src="${spriteUrl("cuerpo", dir)}" alt="">
     <img class="sp-layer" src="${spriteUrl("detalles", dir)}" alt="">

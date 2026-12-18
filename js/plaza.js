@@ -1,10 +1,10 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218f";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218g";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { avatarHtml, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261218f";
+import { avatarHtml, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261218g";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";

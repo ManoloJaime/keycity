@@ -1,7 +1,7 @@
 /* La Tienda */
 .shop-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 1.4em; align-items: start; }
 .mirror { position: sticky; top: 5.5em; text-align: center; }
-.preview { width: 230px; margin: .4em auto 1em; padding: 10px 20px 0; border-radius: 50%;
+.preview { width: 180px; margin: .4em auto 1em; padding: 16px 24px 6px; border-radius: 50%;
   background: radial-gradient(circle at 50% 60%, #fff6d6 0 55%, transparent 56%); }
 .preview .body, .item-pic .body { width: 100%; display: block; overflow: visible; }
 .worn { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; min-height: 2em; margin-bottom: .6em; }
@@ -15,7 +15,7 @@
   display: flex; flex-direction: column; align-items: center; gap: .35em; cursor: pointer; border: 3px solid transparent; transition: transform .12s; }
 .item-card:hover { transform: translateY(-3px); }
 .item-card.on { border-color: var(--taxi); }
-.item-pic { width: 130px; padding: 6px 6px 0; }
+.item-pic { width: 96px; padding: 8px 6px 0; }
 .price { font-weight: 800; color: #7a5a00; }
 .owned { font-weight: 800; color: var(--sign); }
 .gift-form { display: flex; flex-wrap: wrap; gap: .6em; margin-bottom: 1em; }
