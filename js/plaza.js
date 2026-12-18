@@ -4,7 +4,7 @@ import {
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { avatarSvg, PALETTE, defaultColor, lookOf } from "./avatar.js";
+import { avatarSvg, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";
@@ -89,9 +89,8 @@ function placeAvatar(id, p) {
   el.style.top = `${p.y / 6}%`;
   el.style.zIndex = Math.round(p.y);
   el.style.setProperty("--c", p.color);
-  const look = lookOf(p), lookKey = JSON.stringify(look) + (p.teacher ? "T" : "");
-  if (el._look !== lookKey) { el.querySelector(".fig").innerHTML = avatarSvg(look, !!p.teacher); el._look = lookKey; }
-  if (p.x !== px) el.classList.toggle("left", p.x < px);
+  const look = lookOf(p), dir = Number(p.dir) || 0, lookKey = JSON.stringify(look) + (p.teacher ? "T" : "") + dir;
+  if (el._look !== lookKey) { el.querySelector(".fig").innerHTML = avatarSvg(look, !!p.teacher, dir); el._look = lookKey; }
   if (dist > 1) {
     el.classList.add("walking");
     clearTimeout(el._wt);
@@ -271,7 +270,31 @@ $("room").addEventListener("click", e => {
   const r = $("room").getBoundingClientRect();
   const x = Math.round(clamp(((e.clientX - r.left) / r.width) * 1000, WALK.x0, WALK.x1));
   const y = Math.round(clamp(((e.clientY - r.top) / r.height) * 600, WALK.y0, WALK.y1));
-  update(playerRef(), { x, y }).catch(console.error);
+  const me = els.get(uid);
+  const fromX = me?._x ?? x, fromY = me?._y ?? y;
+  walkUntil = Date.now() + (Math.hypot(x - fromX, y - fromY) / 260) * 1000;
+  update(playerRef(), { x, y, dir: dirFrom(x - fromX, y - fromY) }).catch(console.error);
+});
+
+// Mirar hacia el puntero cuando no está caminando
+let walkUntil = 0, lastDirSent = 0, pendingDir = null;
+$("room").addEventListener("pointermove", e => {
+  if (!inRoom || e.pointerType === "touch" || Date.now() < walkUntil) return;
+  const me = els.get(uid);
+  if (!me) return;
+  const r = me.getBoundingClientRect();
+  const d = dirFrom(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height * 0.55));
+  if (d === me._dirSent) return;
+  pendingDir = d;
+  const wait = 120 - (Date.now() - lastDirSent);
+  clearTimeout(me._dt);
+  me._dt = setTimeout(() => {
+    if (pendingDir === null || !inRoom || Date.now() < walkUntil) return;
+    me._dirSent = pendingDir;
+    lastDirSent = Date.now();
+    update(playerRef(), { dir: pendingDir }).catch(console.error);
+    pendingDir = null;
+  }, Math.max(0, wait));
 });
 
 // ================= Frases =================

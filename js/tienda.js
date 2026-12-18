@@ -19,6 +19,7 @@ let color = isT ? "#16794a" : defaultColor(uid);
 let saved = {};   // look guardado
 let trying = {};  // look en el probador
 let slot = "hat";
+let view = 0; // dirección del personaje en el probador (0 a 7)
 
 const msg = (t, ok = false) => { $("msg").textContent = t; $("msg").className = `shop-msg ${ok ? "ok" : ""}`; };
 const showCoins = () => ($("coins").textContent = isT ? "🪙 ∞" : `🪙 ${coins}`);
@@ -51,7 +52,7 @@ render();
 // ---------- Pintar ----------
 function render() {
   $("preview").style.setProperty("--c", color);
-  $("preview").innerHTML = avatarSvg(trying, isT);
+  $("preview").innerHTML = avatarSvg(trying, isT, view);
   $("worn").innerHTML = Object.entries(trying).map(([s, id]) =>
     `<span class="worn-chip">${esc(ITEMS[id].name)} <button data-off="${s}" aria-label="Quitar">✕</button></span>`).join("") || `<span class="muted tiny">Sin accesorios</span>`;
   const changed = JSON.stringify(lookOf(trying)) !== JSON.stringify(lookOf(saved));
@@ -71,6 +72,9 @@ function render() {
     </div>`;
   }).join("");
 }
+
+$("turn-l").onclick = () => { view = (view + 1) % 8; render(); };
+$("turn-r").onclick = () => { view = (view + 7) % 8; render(); };
 
 $("slot-tabs").addEventListener("click", e => { if (e.target.dataset.slot) { slot = e.target.dataset.slot; render(); } });
 

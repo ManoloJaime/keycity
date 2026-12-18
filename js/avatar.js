@@ -5,8 +5,6 @@ export const defaultColor = uid => PALETTE[[...uid].reduce((a, c) => a + c.charC
 
 export const SLOTS = { hat: "🎩 Cabeza", face: "🕶️ Cara", hand: "✋ Mano", back: "🎒 Espalda" };
 
-const EYES = `<ellipse cx="23" cy="42" rx="5.5" ry="6.5" fill="#fff"/><ellipse cx="39" cy="42" rx="5.5" ry="6.5" fill="#fff"/>
-  <circle cx="25" cy="43" r="2.8" fill="#1e2030"/><circle cx="41" cy="43" r="2.8" fill="#1e2030"/>`;
 
 // Si cambias un precio aquí, abre La Tienda con tu cuenta de profe para que se actualice en Firebase
 export const ITEMS = {
@@ -33,7 +31,8 @@ export const ITEMS = {
   lentes_sol:  { name: "Lentes de sol", slot: "face", price: 40,
     svg: `<rect x="14" y="37" width="15" height="10" rx="4" fill="#1e2030"/><rect x="32" y="37" width="15" height="10" rx="4" fill="#1e2030"/><rect x="28" y="40" width="5" height="2.5" fill="#1e2030"/><path d="M17 40l4-2" stroke="#fff" stroke-width="1.5" opacity=".6"/>` },
   antifaz:     { name: "Antifaz", slot: "face", price: 55,
-    svg: `<path d="M11 38 C18 32 26 34 31 38 C36 34 44 32 51 38 C50 47 40 49 31 45 C22 49 12 47 11 38 Z" fill="#7b2cbf"/>${EYES}` },
+    under: true, // va debajo de los ojos
+    svg: `<path d="M11 38 C18 32 26 34 31 38 C36 34 44 32 51 38 C50 47 40 49 31 45 C22 49 12 47 11 38 Z" fill="#7b2cbf"/>` },
   // Mano
   libro:       { name: "Libro", slot: "hand", price: 15,
     svg: `<rect x="46" y="50" width="12" height="15" rx="1.5" fill="#1fa2ff"/><rect x="48" y="53" width="8" height="2" fill="#fff"/><rect x="48" y="57" width="6" height="2" fill="#fff"/>` },
@@ -45,9 +44,11 @@ export const ITEMS = {
     svg: `<path d="M46 48 h14 v4 a7 7 0 0 1 -14 0 z" fill="#ffc83d"/><rect x="51.5" y="58" width="3" height="4" fill="#d49a00"/><rect x="48" y="62" width="10" height="3" rx="1" fill="#d49a00"/>` },
   // Espalda (se dibuja detrás del cuerpo)
   mochila:     { name: "Mochila", slot: "back", price: 35,
-    svg: `<rect x="2" y="38" width="13" height="24" rx="5" fill="#29bf12"/><rect x="4" y="48" width="9" height="7" rx="2" fill="#1f9a0d"/>` },
+    svg: `<rect x="2" y="38" width="13" height="24" rx="5" fill="#29bf12"/><rect x="4" y="48" width="9" height="7" rx="2" fill="#1f9a0d"/>`,
+    backSvg: `<rect x="17" y="36" width="26" height="28" rx="7" fill="#29bf12"/><rect x="21" y="48" width="18" height="10" rx="3" fill="#1f9a0d"/><path d="M20 36 C20 30 40 30 40 36" stroke="#1f9a0d" stroke-width="3" fill="none"/>` },
   capa:        { name: "Capa de héroe", slot: "back", price: 70,
-    svg: `<path d="M13 34 L3 73 L57 73 L47 34 Z" fill="#e4572e"/>` }
+    svg: `<path d="M13 34 L3 73 L57 73 L47 34 Z" fill="#e4572e"/>`,
+    backSvg: `<path d="M14 32 C22 36 38 36 46 32 L55 72 C40 76 20 76 5 72 Z" fill="#e4572e"/><path d="M14 32 C22 36 38 36 46 32" stroke="#c2401d" stroke-width="3" fill="none"/>` }
 };
 
 // Solo deja piezas que existen y en su lugar correcto
@@ -57,18 +58,60 @@ export function lookOf(o = {}) {
   return look;
 }
 
-export function avatarSvg(look = {}, teacher = false) {
-  const it = s => ITEMS[look[s]]?.svg ?? "";
-  const cap = teacher && !look.hat
-    ? `<path d="M12 30 C14 14 46 14 48 30 Z" fill="#16794a"/><rect x="40" y="26" width="16" height="5" rx="2.5" fill="#16794a"/><circle cx="30" cy="20" r="3" fill="#ffc83d"/>` : "";
+// ================= Dibujo con 8 direcciones =================
+// dir: 0 frente · 1 ¾ frente izq. · 2 izquierda · 3 ¾ espalda izq. · 4 espalda
+//      5 ¾ espalda der. · 6 derecha · 7 ¾ frente der.   (5, 6 y 7 son espejo de 3, 2 y 1)
+const BEAN = "M9 44 C9 18 51 18 51 44 L51 62 C51 72 9 72 9 62 Z";
+
+// Cómo se desplaza y se comprime la cara al girar (se recorta con la silueta del cuerpo)
+const FACE = [
+  { t: "", px: 0 },                                              // frente
+  { t: "translate(-9 0) translate(30 0) scale(.8 1) translate(-30 0)", px: -2 },   // ¾ frente
+  { t: "translate(-20 0) translate(30 0) scale(.55 1) translate(-30 0)", px: -2.5 }, // perfil
+  { t: "translate(-25 0) translate(30 0) scale(.55 1) translate(-30 0)", px: -2.5 }  // ¾ espalda (apenas se asoma)
+];
+
+const eyes = px => `<ellipse cx="23" cy="42" rx="5.5" ry="6.5" fill="#fff"/><ellipse cx="39" cy="42" rx="5.5" ry="6.5" fill="#fff"/>
+  <circle cx="${23 + px}" cy="43" r="2.8" fill="#1e2030"/><circle cx="${39 + px}" cy="43" r="2.8" fill="#1e2030"/>`;
+const MOUTH = `<path d="M25 54 Q31 59 37 54" stroke="#1e2030" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+const TEACHER_CAP = `<path d="M12 30 C14 14 46 14 48 30 Z" fill="#16794a"/><rect x="40" y="26" width="16" height="5" rx="2.5" fill="#16794a"/><circle cx="30" cy="20" r="3" fill="#ffc83d"/>`;
+
+// Convierte un ángulo de pantalla (dx, dy) a una de las 8 direcciones
+export function dirFrom(dx, dy) {
+  if (!dx && !dy) return 0;
+  const k = ((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8; // 0 este, 2 sur, 4 oeste, 6 norte
+  return (k + 6) % 8;
+}
+
+export function avatarSvg(look = {}, teacher = false, dir = 0) {
+  dir = ((Math.round(Number(dir)) || 0) % 8 + 8) % 8;
+  const base = dir <= 4 ? dir : 8 - dir;     // vista dibujada
+  const mirror = dir > 4;                     // 5, 6 y 7 se dibujan en espejo
+  const backish = base >= 3;                  // vistas de espalda
+  const item = s => ITEMS[look[s]];
+  const hand = item("hand")?.svg ?? "";
+  const backItem = item("back");
+  const faceItem = item("face");
+  let hat = item("hat")?.svg ?? (teacher ? TEACHER_CAP : "");
+  if (hat && base >= 1 && base <= 3) hat = `<g transform="translate(60 0) scale(-1 1)">${hat}</g>`; // la visera apunta hacia donde mira
+
+  const face = base <= 3 ? `<g clip-path="url(#kc-bean)"><g transform="${FACE[base].t}">
+      ${faceItem?.under ? faceItem.svg : ""}${eyes(FACE[base].px)}${MOUTH}${faceItem && !faceItem.under ? faceItem.svg : ""}
+    </g></g>` : "";
+
   return `<svg class="body" viewBox="0 0 60 80" aria-hidden="true">
+    <defs><clipPath id="kc-bean"><path d="${BEAN}"/></clipPath></defs>
+    <g${mirror ? ' transform="translate(60 0) scale(-1 1)"' : ""}>
     <ellipse cx="30" cy="77" rx="17" ry="3.5" fill="rgba(0,0,0,.22)"/>
-    ${it("back")}
+    ${backish ? hand : ""}
+    ${!backish && backItem ? backItem.svg : ""}
     <rect x="17" y="66" width="9" height="10" rx="4" fill="#23263a"/><rect x="34" y="66" width="9" height="10" rx="4" fill="#23263a"/>
-    <path d="M9 44 C9 18 51 18 51 44 L51 62 C51 72 9 72 9 62 Z" fill="var(--c)"/>
-    <path d="M14 40 C15 28 24 23 31 23" stroke="rgba(255,255,255,.35)" stroke-width="4" fill="none" stroke-linecap="round"/>
-    ${EYES}
-    <path d="M25 54 Q31 59 37 54" stroke="#1e2030" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    ${it("face")}${it("hat")}${cap}${it("hand")}
+    <path d="${BEAN}" fill="var(--c)"/>
+    <path d="${backish ? "M46 40 C45 28 36 23 29 23" : "M14 40 C15 28 24 23 31 23"}" stroke="rgba(255,255,255,.35)" stroke-width="4" fill="none" stroke-linecap="round"/>
+    ${backish && backItem ? (backItem.backSvg ?? backItem.svg) : ""}
+    ${face}
+    ${hat}
+    ${!backish ? hand : ""}
+    </g>
   </svg>`;
 }

@@ -28,3 +28,5 @@
   .shop-layout { grid-template-columns: 1fr; }
   .mirror { position: static; }
 }
+.turn { display: flex; align-items: center; justify-content: center; gap: .6em; margin: -.4em 0 .8em; }
+.icon-btn { border: 0; background: var(--sidewalk); border-radius: 8px; width: 2.2em; height: 2.2em; cursor: pointer; font-weight: 800; font-size: 1rem; }
