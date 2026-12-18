@@ -1,10 +1,10 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261217b";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261217c";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { avatarSvg, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261217b";
+import { avatarSvg, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261217c";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";
@@ -71,6 +71,14 @@ const overlay = html => { $("overlay").innerHTML = html; $("overlay").hidden = !
 const status = t => ($("chat-status").textContent = t || "");
 
 // ================= Avatares =================
+// Posición real en pantalla (aunque vaya a medio camino), en coordenadas virtuales 1000 × 600
+function currentPos(el) {
+  const room = $("room").getBoundingClientRect();
+  const cs = getComputedStyle(el);
+  const x = (parseFloat(cs.left) / room.width) * 1000, y = (parseFloat(cs.top) / room.height) * 600;
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : { x: el._x, y: el._y };
+}
+
 function placeAvatar(id, p) {
   let el = els.get(id), first = false;
   if (!el) {
@@ -81,7 +89,8 @@ function placeAvatar(id, p) {
     els.set(id, el);
     first = true;
   }
-  const px = el._x ?? p.x, py = el._y ?? p.y;
+  const from = first ? { x: p.x, y: p.y } : currentPos(el);
+  const px = from.x, py = from.y;
   const dist = Math.hypot(p.x - px, p.y - py);
   const secs = first ? 0 : Math.max(0.15, dist / 260);
   el.style.transitionDuration = `${secs}s`;
@@ -271,7 +280,8 @@ $("room").addEventListener("click", e => {
   const x = Math.round(clamp(((e.clientX - r.left) / r.width) * 1000, WALK.x0, WALK.x1));
   const y = Math.round(clamp(((e.clientY - r.top) / r.height) * 600, WALK.y0, WALK.y1));
   const me = els.get(uid);
-  const fromX = me?._x ?? x, fromY = me?._y ?? y;
+  const here = me ? currentPos(me) : { x, y };
+  const fromX = here.x, fromY = here.y;
   walkUntil = Date.now() + (Math.hypot(x - fromX, y - fromY) / 260) * 1000;
   update(playerRef(), { x, y, dir: dirFrom(x - fromX, y - fromY) }).catch(console.error);
 });
