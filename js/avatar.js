@@ -115,3 +115,32 @@ export function avatarSvg(look = {}, teacher = false, dir = 0) {
     </g>
   </svg>`;
 }
+
+// ================= Personaje 3D (renders de Blender) =================
+// Modo de prueba: solo se usa si la dirección lleva ?sprites=1. Cuando estén todos los accesorios,
+// se cambia enabled a true para todos.
+export const SPRITES = {
+  enabled: typeof location !== "undefined" && new URLSearchParams(location.search).has("sprites"),
+  base: "img/avatar/",
+  v: "1",                                  // súbelo si reemplazas imágenes
+  items: new Set(["gorra_roja"])           // accesorios que ya tienen sus 8 renders
+};
+
+const spriteUrl = (name, dir) => `${SPRITES.base}${name}_${dir}.webp?v=${SPRITES.v}`;
+
+// Capas: color del alumno (máscara del cuerpo) × sombreado del cuerpo, detalles y accesorios.
+// Cada render ya viene recortado por lo que tiene delante, así que el orden es fijo.
+export function avatarHtml(look = {}, teacher = false, dir = 0) {
+  if (!SPRITES.enabled) return avatarSvg(look, teacher, dir);
+  dir = ((Math.round(Number(dir)) || 0) % 8 + 8) % 8;
+  const acc = ["back", "hat", "face", "hand"]
+    .map(s => look[s]).filter(id => id && SPRITES.items.has(id))
+    .map(id => `<img class="sp-layer" src="${spriteUrl(id, dir)}" alt="">`).join("");
+  const mask = `url('${spriteUrl("cuerpo", dir)}')`;
+  return `<div class="sprite">
+    <div class="sp-color" style="-webkit-mask-image:${mask};mask-image:${mask}"></div>
+    <img class="sp-layer sp-shade" src="${spriteUrl("cuerpo", dir)}" alt="">
+    <img class="sp-layer" src="${spriteUrl("detalles", dir)}" alt="">
+    ${acc}
+  </div>`;
+}
