@@ -1,0 +1,157 @@
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js";
+import { ITEMS, SLOTS, avatarSvg, lookOf, defaultColor } from "./avatar.js";
+import {
+  doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getDatabase, ref, get, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const { user, profile } = await requireRole(["student", "teacher"]);
+const isT = profile.role === "teacher";
+const uid = user.uid;
+const rtdb = getDatabase(app);
+const $ = id => document.getElementById(id);
+applySiteName();
+$("logout").onclick = logout;
+
+let coins = profile.coins ?? 0;
+let owned = new Set();
+let color = isT ? "#16794a" : defaultColor(uid);
+let saved = {};   // look guardado
+let trying = {};  // look en el probador
+let slot = "hat";
+
+const msg = (t, ok = false) => { $("msg").textContent = t; $("msg").className = `shop-msg ${ok ? "ok" : ""}`; };
+const showCoins = () => ($("coins").textContent = isT ? "🪙 ∞" : `🪙 ${coins}`);
+
+if (isT) {
+  $("districts").hidden = true;
+  $("back-panel").hidden = false;
+  $("teacher-tools").hidden = false;
+}
+
+// ---------- Carga ----------
+try {
+  const av = (await get(ref(rtdb, `avatars/${uid}`))).val() || {};
+  if (av.color) color = av.color;
+  saved = lookOf(av);
+  trying = { ...saved };
+} catch (e) { console.error(e); }
+
+if (isT) {
+  Object.keys(ITEMS).forEach(id => owned.add(id)); // el profe se prueba todo gratis
+  await syncPrices();
+  loadGiftList();
+} else {
+  const items = await getDocs(collection(db, "users", uid, "items"));
+  items.forEach(d => owned.add(d.id));
+}
+showCoins();
+render();
+
+// ---------- Pintar ----------
+function render() {
+  $("preview").style.setProperty("--c", color);
+  $("preview").innerHTML = avatarSvg(trying, isT);
+  $("worn").innerHTML = Object.entries(trying).map(([s, id]) =>
+    `<span class="worn-chip">${esc(ITEMS[id].name)} <button data-off="${s}" aria-label="Quitar">✕</button></span>`).join("") || `<span class="muted tiny">Sin accesorios</span>`;
+  const changed = JSON.stringify(lookOf(trying)) !== JSON.stringify(lookOf(saved));
+  $("save").disabled = !changed;
+
+  $("slot-tabs").innerHTML = Object.entries(SLOTS).map(([k, v]) => `<button class="chip ${k === slot ? "active" : ""}" data-slot="${k}">${v}</button>`).join("");
+  $("items").innerHTML = Object.entries(ITEMS).filter(([, it]) => it.slot === slot).map(([id, it]) => {
+    const mine = owned.has(id), on = trying[it.slot] === id;
+    const btn = mine
+      ? `<span class="owned">✓ Tuyo</span>`
+      : `<button class="btn btn-primary btn-sm" data-buy="${id}" ${coins < it.price ? "disabled" : ""}>Comprar 🪙 ${it.price}</button>`;
+    return `<div class="item-card ${on ? "on" : ""} ${mine ? "mine" : ""}" data-try="${id}">
+      <div class="item-pic" style="--c:${color}">${avatarSvg({ [it.slot]: id })}</div>
+      <strong>${esc(it.name)}</strong>
+      ${mine ? "" : `<span class="price">🪙 ${it.price}</span>`}
+      ${btn}
+    </div>`;
+  }).join("");
+}
+
+$("slot-tabs").addEventListener("click", e => { if (e.target.dataset.slot) { slot = e.target.dataset.slot; render(); } });
+
+$("items").addEventListener("click", e => {
+  const buy = e.target.dataset.buy;
+  if (buy) return purchase(buy);
+  const card = e.target.closest("[data-try]");
+  if (!card) return;
+  const id = card.dataset.try, s = ITEMS[id].slot;
+  if (trying[s] === id) delete trying[s]; else trying[s] = id;
+  msg("");
+  render();
+});
+
+$("worn").addEventListener("click", e => { const s = e.target.dataset.off; if (s) { delete trying[s]; render(); } });
+
+// ---------- Comprar ----------
+async function purchase(id) {
+  const it = ITEMS[id];
+  if (coins < it.price) return msg(`Te faltan ${it.price - coins} monedas. ¡Saca buenas calificaciones! 📝`);
+  if (!confirm(`¿Comprar "${it.name}" por ${it.price} monedas?`)) return;
+  try {
+    const b = writeBatch(db);
+    b.update(doc(db, "users", uid), { coins: coins - it.price, lastPurchase: id });
+    b.set(doc(db, "users", uid, "items", id), { at: serverTimestamp() });
+    await b.commit();
+    coins -= it.price;
+    owned.add(id);
+    trying[it.slot] = id;
+    showCoins();
+    await saveLook();
+    msg(`¡Listo! Ya tienes: ${it.name} 🎉`, true);
+  } catch (e) {
+    console.error(e);
+    msg("No se pudo comprar. Recarga la página e intenta de nuevo.");
+  }
+}
+
+// ---------- Guardar look ----------
+async function saveLook() {
+  const missing = Object.values(trying).filter(id => !owned.has(id));
+  if (missing.length) return msg(`Primero compra: ${missing.map(id => ITEMS[id].name).join(", ")}`);
+  const look = lookOf(trying);
+  const data = { color };
+  for (const s of Object.keys(SLOTS)) data[s] = look[s] ?? null; // null borra el accesorio
+  await update(ref(rtdb, `avatars/${uid}`), data);
+  saved = { ...look };
+  render();
+}
+$("save").onclick = async () => {
+  try { await saveLook(); if (!$("msg").textContent) msg("✓ Look guardado. ¡Ve a lucirlo a La Plaza!", true); }
+  catch (e) { console.error(e); msg("No se pudo guardar. Intenta de nuevo."); }
+};
+
+// ---------- Profe: precios y monedas ----------
+async function syncPrices() {
+  const b = writeBatch(db);
+  for (const [id, it] of Object.entries(ITEMS)) b.set(doc(db, "shop", id), { name: it.name, price: it.price });
+  await b.commit().catch(e => console.error("No se pudieron sincronizar precios", e));
+}
+
+let students = [];
+async function loadGiftList() {
+  const [us, gs] = await Promise.all([
+    getDocs(query(collection(db, "users"), where("role", "==", "student"))),
+    getDocs(collection(db, "groups"))
+  ]);
+  const gname = Object.fromEntries(gs.docs.map(d => [d.id, d.data().name]));
+  students = us.docs.map(d => ({ id: d.id, ...d.data(), group: gname[d.data().groupId] ?? "—" }))
+    .filter(s => s.active)
+    .sort((a, b) => a.group.localeCompare(b.group, "es", { numeric: true }) || a.displayName.localeCompare(b.displayName, "es"));
+  $("g-student").innerHTML = students.map(s => `<option value="${s.id}">${esc(s.group)} · ${esc(s.displayName)}</option>`).join("");
+  $("g-list").innerHTML = students.map(s => `<div class="g-row"><span>${esc(s.group)} · ${esc(s.displayName)}</span><strong>🪙 ${s.coins ?? 0}</strong></div>`).join("")
+    || `<p class="muted">No hay alumnos activos.</p>`;
+}
+
+$("g-give").onclick = async () => {
+  const id = $("g-student").value, n = parseInt($("g-amount").value, 10);
+  if (!id || !n) return;
+  const s = students.find(x => x.id === id);
+  if ((s.coins ?? 0) + n < 0) return alert("No puede quedar con monedas negativas.");
+  await updateDoc(doc(db, "users", id), { coins: increment(n) });
+  await loadGiftList();
+};

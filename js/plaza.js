@@ -4,6 +4,7 @@ import {
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { avatarSvg, PALETTE, defaultColor, lookOf } from "./avatar.js";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";
@@ -13,7 +14,6 @@ const $ = id => document.getElementById(id);
 applySiteName();
 
 // ================= Ajustes =================
-const PALETTE = ["#e4572e", "#f3a712", "#29bf12", "#1fa2ff", "#7b2cbf", "#ff5d8f", "#00a6a6", "#8d6346", "#4361ee", "#2b2d42"];
 const CATS = { greet: "👋 Greetings", ask: "❓ Questions", answer: "💬 Answers", react: "😄 Reactions", school: "📚 School" };
 const DEFAULT_PHRASES = [
   ["greet", "Hi! 👋"], ["greet", "Hello everyone!"], ["greet", "Good morning!"], ["greet", "Welcome!"], ["greet", "See you later!"], ["greet", "Bye! 👋"],
@@ -48,7 +48,7 @@ let offset = 0;
 onValue(ref(rtdb, ".info/serverTimeOffset"), s => (offset = s.val() || 0));
 const now = () => Date.now() + offset;
 
-let myName = "", myColor = PALETTE[[...uid].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+let myName = "", myColor = isT ? "#16794a" : defaultColor(uid), myLook = {};
 let phrases = {};
 let room = null, inRoom = false, settings = {}, mySanction = null;
 let listeners = [];
@@ -71,25 +71,12 @@ const overlay = html => { $("overlay").innerHTML = html; $("overlay").hidden = !
 const status = t => ($("chat-status").textContent = t || "");
 
 // ================= Avatares =================
-function avatarSvg() {
-  return `<svg class="body" viewBox="0 0 60 80" aria-hidden="true">
-    <ellipse cx="30" cy="77" rx="17" ry="3.5" fill="rgba(0,0,0,.22)"/>
-    <rect x="17" y="66" width="9" height="10" rx="4" fill="#23263a"/><rect x="34" y="66" width="9" height="10" rx="4" fill="#23263a"/>
-    <path d="M9 44 C9 18 51 18 51 44 L51 62 C51 72 9 72 9 62 Z" fill="var(--c)"/>
-    <path d="M14 40 C15 28 24 23 31 23" stroke="rgba(255,255,255,.35)" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <ellipse cx="23" cy="42" rx="5.5" ry="6.5" fill="#fff"/><ellipse cx="39" cy="42" rx="5.5" ry="6.5" fill="#fff"/>
-    <circle cx="25" cy="43" r="2.8" fill="#1e2030"/><circle cx="41" cy="43" r="2.8" fill="#1e2030"/>
-    <path d="M25 54 Q31 59 37 54" stroke="#1e2030" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    <g class="cap"><path d="M12 30 C14 14 46 14 48 30 Z" fill="#16794a"/><rect x="40" y="26" width="16" height="5" rx="2.5" fill="#16794a"/><circle cx="30" cy="20" r="3" fill="#ffc83d"/></g>
-  </svg>`;
-}
-
 function placeAvatar(id, p) {
   let el = els.get(id), first = false;
   if (!el) {
     el = document.createElement("div");
     el.className = "avatar";
-    el.innerHTML = `<div class="bubble" hidden></div>${avatarSvg()}<div class="tag"></div>`;
+    el.innerHTML = `<div class="bubble" hidden></div><div class="fig"></div><div class="tag"></div>`;
     $("avatars").append(el);
     els.set(id, el);
     first = true;
@@ -102,6 +89,8 @@ function placeAvatar(id, p) {
   el.style.top = `${p.y / 6}%`;
   el.style.zIndex = Math.round(p.y);
   el.style.setProperty("--c", p.color);
+  const look = lookOf(p), lookKey = JSON.stringify(look) + (p.teacher ? "T" : "");
+  if (el._look !== lookKey) { el.querySelector(".fig").innerHTML = avatarSvg(look, !!p.teacher); el._look = lookKey; }
   if (p.x !== px) el.classList.toggle("left", p.x < px);
   if (dist > 1) {
     el.classList.add("walking");
@@ -175,7 +164,7 @@ async function enterAsPlayer() {
   try {
     await onDisconnect(playerRef()).remove();
     const spot = { x: 500 + (Math.random() * 300 - 150), y: 520 + Math.random() * 35 };
-    await set(playerRef(), { x: Math.round(spot.x), y: Math.round(spot.y), name: myName, color: myColor, ...(isT ? { teacher: true } : {}) });
+    await set(playerRef(), { x: Math.round(spot.x), y: Math.round(spot.y), name: myName, color: myColor, ...lookOf(myLook), ...(isT ? { teacher: true } : {}) });
     inRoom = true;
     overlay("");
   } catch (e) {
@@ -306,8 +295,20 @@ $("colors").addEventListener("click", async e => {
   if (!c) return;
   myColor = c;
   renderColors();
-  await set(ref(rtdb, `avatars/${uid}`), { color: c }).catch(console.error);
-  if (inRoom) update(playerRef(), { color: c }).catch(console.error);
+  await update(ref(rtdb, `avatars/${uid}`), { color: c }).catch(console.error);
+});
+
+// ================= Mi personaje (color y accesorios de La Tienda) =================
+onValue(ref(rtdb, `avatars/${uid}`), s => {
+  const av = s.val() || {};
+  if (av.color) myColor = av.color;
+  myLook = lookOf(av);
+  renderColors();
+  if (inRoom) {
+    const data = { color: myColor };
+    for (const k of ["hat", "face", "hand", "back"]) data[k] = myLook[k] ?? null;
+    update(playerRef(), data).catch(console.error);
+  }
 });
 
 // ================= Datos compartidos =================
@@ -424,7 +425,6 @@ if (isT) {
   };
 
   myName = members[uid]?.name ?? "Teacher";
-  myColor = (await get(ref(rtdb, `avatars/${uid}`)).catch(() => null))?.val()?.color ?? "#16794a";
   renderColors();
   joinRoom($("t-group").value);
 } else {
@@ -435,8 +435,6 @@ if (isT) {
       const me = (await get(ref(rtdb, `members/${uid}`))).val();
       if (!me) throw new Error("sin acceso");
       myName = me.name;
-      const av = (await get(ref(rtdb, `avatars/${uid}`))).val();
-      if (av?.color) myColor = av.color;
       renderColors();
       onValue(ref(rtdb, `sanctions/${uid}`), s => { mySanction = s.val(); if (room) applyState(); });
       joinRoom(profile.groupId);

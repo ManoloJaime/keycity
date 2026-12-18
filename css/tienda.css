@@ -1,0 +1,30 @@
+/* La Tienda */
+.shop-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 1.4em; align-items: start; }
+.mirror { position: sticky; top: 5.5em; text-align: center; }
+.preview { width: 170px; margin: .4em auto 1em; padding: 22px 30px 6px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 60%, #fff6d6 0 55%, transparent 56%); }
+.preview .body, .item-pic .body { width: 100%; display: block; overflow: visible; }
+.worn { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; min-height: 2em; margin-bottom: .6em; }
+.worn-chip { background: var(--sidewalk); border-radius: 999px; padding: .15em .4em .15em .8em; font-weight: 700; font-size: .85rem; }
+.worn-chip button { border: 0; background: none; cursor: pointer; color: #b3261e; font-weight: 800; }
+.shop-msg { min-height: 1.4em; font-weight: 800; color: #a3341c; margin: .4em 0; }
+.shop-msg.ok { color: var(--sign); }
+#slot-tabs { margin-bottom: 1em; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 1em; }
+.item-card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 1em .8em; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: .35em; cursor: pointer; border: 3px solid transparent; transition: transform .12s; }
+.item-card:hover { transform: translateY(-3px); }
+.item-card.on { border-color: var(--taxi); }
+.item-pic { width: 100px; padding: 14px 14px 0; }
+.price { font-weight: 800; color: #7a5a00; }
+.owned { font-weight: 800; color: var(--sign); }
+.gift-form { display: flex; flex-wrap: wrap; gap: .6em; margin-bottom: 1em; }
+.gift-form select { flex: 1; min-width: 220px; }
+.gift-form input { width: 110px; }
+.g-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .3em 1.2em; }
+.g-row { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: .3em 0; }
+
+@media (max-width: 760px) {
+  .shop-layout { grid-template-columns: 1fr; }
+  .mirror { position: static; }
+}

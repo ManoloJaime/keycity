@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · La Tienda</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/escuela.css">
+  <link rel="stylesheet" href="css/plaza.css">
+  <link rel="stylesheet" href="css/tienda.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>La Tienda</small></div>
+    <div class="who">
+      <span id="coins" class="coins">🪙 0</span>
+      <a id="back-panel" class="btn btn-ghost btn-sm" href="admin.html" hidden>← Panel</a>
+      <button id="logout" class="btn btn-ghost btn-sm">Salir</button>
+    </div>
+  </header>
+
+  <main class="container wide">
+    <nav id="districts" class="districts" aria-label="Zonas de la ciudad">
+      <a class="district" href="app.html">📚 <span>Biblioteca<small>Materiales</small></span></a>
+      <a class="district" href="escuela.html">🏫 <span>La Escuela<small>Exámenes</small></span></a>
+      <a class="district" href="plaza.html">🏙️ <span>La Plaza<small>Chat</small></span></a>
+      <a class="district here" href="tienda.html">🛍️ <span>La Tienda<small>Tu personaje</small></span></a>
+    </nav>
+
+    <div class="shop-layout">
+      <aside class="card mirror">
+        <h2>Probador</h2>
+        <div id="preview" class="preview"></div>
+        <div id="worn" class="worn"></div>
+        <p id="msg" class="shop-msg"></p>
+        <button id="save" class="btn btn-primary">Guardar mi look</button>
+        <p class="muted tiny">Toca una prenda para probártela. Tu look se verá en La Plaza.</p>
+      </aside>
+
+      <section>
+        <div id="slot-tabs" class="chips"></div>
+        <div id="items" class="shop-grid"></div>
+      </section>
+    </div>
+
+    <div id="teacher-tools" class="card mt" hidden>
+      <h2>🎁 Regalar monedas</h2>
+      <p class="muted small">Para premiar participación o para probar la tienda. También puedes quitar monedas con un número negativo.</p>
+      <div class="gift-form">
+        <select id="g-student"></select>
+        <input id="g-amount" type="number" value="10" step="1">
+        <button id="g-give" class="btn btn-primary">Dar</button>
+      </div>
+      <div id="g-list" class="g-list"></div>
+    </div>
+  </main>
+
+  <script type="module" src="js/tienda.js"></script>
+</body>
+</html>

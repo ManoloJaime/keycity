@@ -76,3 +76,4 @@
   .plaza-layout { grid-template-columns: 1fr; }
   .log { height: 200px; }
 }
+.avatar .fig { width: 100%; }
