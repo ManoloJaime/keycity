@@ -1,5 +1,5 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218c";
-import { ITEMS, SLOTS, avatarHtml as avatarSvg, lookOf, defaultColor } from "./avatar.js?v=20261218c";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218d";
+import { ITEMS, SLOTS, SPRITES, avatarHtml, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=20261218d";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -52,7 +52,7 @@ render();
 // ---------- Pintar ----------
 function render() {
   $("preview").style.setProperty("--c", color);
-  $("preview").innerHTML = avatarSvg(trying, isT, view);
+  $("preview").innerHTML = avatarHtml(trying, isT, view);
   $("worn").innerHTML = Object.entries(trying).map(([s, id]) =>
     `<span class="worn-chip">${esc(ITEMS[id].name)} <button data-off="${s}" aria-label="Quitar">✕</button></span>`).join("") || `<span class="muted tiny">Sin accesorios</span>`;
   const changed = JSON.stringify(lookOf(trying)) !== JSON.stringify(lookOf(saved));
@@ -61,11 +61,15 @@ function render() {
   $("slot-tabs").innerHTML = Object.entries(SLOTS).map(([k, v]) => `<button class="chip ${k === slot ? "active" : ""}" data-slot="${k}">${v}</button>`).join("");
   $("items").innerHTML = Object.entries(ITEMS).filter(([, it]) => it.slot === slot).map(([id, it]) => {
     const mine = owned.has(id), on = trying[it.slot] === id;
-    const btn = mine
-      ? `<span class="owned">✓ Tuyo</span>`
-      : `<button class="btn btn-primary btn-sm" data-buy="${id}" ${coins < it.price ? "disabled" : ""}>Comprar 🪙 ${it.price}</button>`;
-    return `<div class="item-card ${on ? "on" : ""} ${mine ? "mine" : ""}" data-try="${id}">
-      <div class="item-pic" style="--c:${color}">${avatarSvg({ [it.slot]: id })}</div>
+    // Con el personaje 3D, los accesorios que aún no tienen renders se muestran como "próximamente"
+    const soon = SPRITES.enabled && !SPRITES.items.has(id);
+    const btn = soon
+      ? `<span class="soon">🔜 Próximamente${mine ? " · ya es tuyo" : ""}</span>`
+      : mine
+        ? `<span class="owned">✓ Tuyo</span>`
+        : `<button class="btn btn-primary btn-sm" data-buy="${id}" ${coins < it.price ? "disabled" : ""}>Comprar 🪙 ${it.price}</button>`;
+    return `<div class="item-card ${on ? "on" : ""} ${mine ? "mine" : ""} ${soon ? "is-soon" : ""}" ${soon ? "" : `data-try="${id}"`}>
+      <div class="item-pic" style="--c:${color}">${soon ? drawingSvg({ [it.slot]: id }) : avatarHtml({ [it.slot]: id })}</div>
       <strong>${esc(it.name)}</strong>
       ${mine ? "" : `<span class="price">🪙 ${it.price}</span>`}
       ${btn}

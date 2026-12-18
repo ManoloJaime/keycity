@@ -30,3 +30,6 @@
 }
 .turn { display: flex; align-items: center; justify-content: center; gap: .6em; margin: -.4em 0 .8em; }
 .icon-btn { border: 0; background: var(--sidewalk); border-radius: 8px; width: 2.2em; height: 2.2em; cursor: pointer; font-weight: 800; font-size: 1rem; }
+.item-card.is-soon { cursor: default; opacity: .6; }
+.item-card.is-soon:hover { transform: none; }
+.soon { font-weight: 800; color: var(--muted); font-size: .85rem; }

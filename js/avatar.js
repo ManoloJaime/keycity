@@ -117,17 +117,15 @@ export function avatarSvg(look = {}, teacher = false, dir = 0) {
 }
 
 // ================= Personaje 3D (renders de Blender) =================
-// Modo de prueba: solo se usa si la dirección lleva ?sprites=1. Cuando estén todos los accesorios,
-// se cambia enabled a true para todos.
-// ?sprites=1 lo activa y se recuerda en este navegador; ?sprites=0 lo apaga.
+// El personaje 3D es el modelo base. ?sprites=0 vuelve al dibujo anterior en este navegador; ?sprites=1 regresa al 3D.
 function spritesOn() {
   try {
     const q = new URLSearchParams(location.search).get("sprites");
-    if (q === "0") localStorage.removeItem("kc-sprites");
-    else if (q !== null) localStorage.setItem("kc-sprites", "1");
-    return localStorage.getItem("kc-sprites") === "1";
+    if (q === "0") localStorage.setItem("kc-sprites", "0");
+    else if (q !== null) localStorage.removeItem("kc-sprites");
+    return localStorage.getItem("kc-sprites") !== "0";
   } catch (e) {
-    return typeof location !== "undefined" && new URLSearchParams(location.search).get("sprites") === "1";
+    return typeof location === "undefined" || new URLSearchParams(location.search).get("sprites") !== "0";
   }
 }
 export const SPRITES = {
