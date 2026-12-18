@@ -84,6 +84,16 @@
             <g fill="#8d6346"><rect x="730" y="520" width="110" height="12" rx="3"/><rect x="730" y="500" width="110" height="10" rx="3"/><rect x="738" y="532" width="8" height="22"/><rect x="824" y="532" width="8" height="22"/></g>
           </svg>
           <div id="avatars"></div>
+          <div id="drawer" class="chat-drawer">
+            <div class="drawer-body">
+              <div id="log" class="log"></div>
+              <div class="drawer-foot">
+                <span>Los mensajes se guardan y tu profe puede verlos. Sé amable 🙂</span>
+                <button id="t-clear" class="btn btn-danger btn-sm" hidden>Borrar historial</button>
+              </div>
+            </div>
+            <button id="drawer-tab" class="drawer-tab" aria-expanded="true">💬 Chat <span id="unread" class="unread" hidden></span><span class="arrow">▴</span></button>
+          </div>
           <div id="overlay" class="room-overlay" hidden></div>
         </div>
 
@@ -102,13 +112,6 @@
       </section>
 
       <aside class="plaza-side">
-        <div class="card">
-          <h3>Chat</h3>
-          <div id="log" class="log"></div>
-          <p class="muted tiny">Los mensajes se guardan y tu profe puede verlos. Sé amable 🙂</p>
-          <button id="t-clear" class="btn btn-danger btn-sm" hidden>Borrar historial de este grupo</button>
-        </div>
-
         <div id="color-card" class="card">
           <h3>Tu personaje</h3>
           <div id="colors" class="colors"></div>

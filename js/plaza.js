@@ -135,7 +135,23 @@ function addLog(key, m) {
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   log.append(line);
   if (atBottom) log.scrollTop = log.scrollHeight;
+  if (drawerClosed && m.t > joinedAt) { unread++; showUnread(); }
 }
+
+// ================= Pestaña del historial (se oculta hacia arriba) =================
+let drawerClosed = false, unread = 0, joinedAt = Infinity;
+try { drawerClosed = localStorage.getItem("kc-chat-closed") === "1"; } catch (e) { /* sin almacenamiento */ }
+const showUnread = () => { $("unread").hidden = !unread; $("unread").textContent = unread > 9 ? "9+" : unread; };
+function setDrawer(closed) {
+  drawerClosed = closed;
+  $("drawer").classList.toggle("closed", closed);
+  $("drawer-tab").setAttribute("aria-expanded", String(!closed));
+  $("drawer-tab").querySelector(".arrow").textContent = closed ? "▾" : "▴";
+  if (!closed) { unread = 0; showUnread(); $("log").scrollTop = $("log").scrollHeight; }
+  try { localStorage.setItem("kc-chat-closed", closed ? "1" : "0"); } catch (e) { /* sin almacenamiento */ }
+}
+setDrawer(drawerClosed);
+$("drawer-tab").onclick = e => { e.stopPropagation(); setDrawer(!drawerClosed); };
 
 async function send(part) {
   if (!inRoom || !room || cooldown) return;
@@ -205,6 +221,8 @@ async function joinRoom(g) {
   if (isT) listeners.push(onValue(playersRef, s => { online = s.val() || {}; renderPeople(); }));
 
   const since = now();
+  joinedAt = since;
+  unread = 0; showUnread();
   const msgs = query(ref(rtdb, `${base}/messages`), limitToLast(isT ? 300 : 40));
   listeners.push(
     onChildAdded(msgs, s => {
@@ -249,7 +267,7 @@ function applyState() {
 
 // Caminar: toca el piso
 $("room").addEventListener("click", e => {
-  if (!inRoom || e.target.closest(".room-overlay")) return;
+  if (!inRoom || e.target.closest(".room-overlay, .chat-drawer")) return;
   const r = $("room").getBoundingClientRect();
   const x = Math.round(clamp(((e.clientX - r.left) / r.width) * 1000, WALK.x0, WALK.x1));
   const y = Math.round(clamp(((e.clientY - r.top) / r.height) * 600, WALK.y0, WALK.y1));

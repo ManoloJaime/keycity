@@ -77,3 +77,19 @@
   .log { height: 200px; }
 }
 .avatar .fig { width: 100%; }
+
+/* Historial: pestaña desplegable en la parte superior de La Plaza */
+.chat-drawer { position: absolute; top: 0; left: 0; right: 0; z-index: 1500; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.drawer-body { pointer-events: auto; width: 100%; height: clamp(110px, 46%, 300px); display: flex; flex-direction: column;
+  background: rgba(255, 255, 255, .93); backdrop-filter: blur(4px); border-bottom: 3px solid var(--asphalt);
+  transition: height .25s ease, border-width .25s; overflow: hidden; cursor: default; }
+.chat-drawer.closed .drawer-body { height: 0; border-bottom-width: 0; }
+.drawer-body .log { flex: 1; height: auto; margin: 0; border-radius: 0; background: transparent; padding: .6em 1em; }
+.drawer-foot { display: flex; align-items: center; justify-content: space-between; gap: .6em; padding: .3em 1em .45em;
+  font-size: .75rem; color: var(--muted); border-top: 1px solid var(--line); }
+.drawer-foot .btn { padding: .2em .7em; font-size: .75rem; }
+.drawer-tab { pointer-events: auto; border: 0; cursor: pointer; background: var(--asphalt); color: #fff; font-weight: 800; font-size: .85rem;
+  padding: .3em 1em .4em; border-radius: 0 0 12px 12px; box-shadow: 0 4px 10px rgba(0,0,0,.18); display: inline-flex; align-items: center; gap: .4em; }
+.drawer-tab .arrow { color: var(--taxi); }
+.unread { background: var(--brick); color: #fff; border-radius: 999px; font-size: .72rem; padding: 0 .5em; line-height: 1.5; }
+@media (max-width: 600px) { .drawer-body .log { font-size: .8rem; padding: .4em .7em; } .drawer-foot span { display: none; } }
