@@ -65,15 +65,30 @@
       <div class="title-row mt"><div><h1 id="r-title"></h1><p id="r-meta" class="muted"></p></div>
         <div class="actions">
           <button id="r-toggle" class="btn"></button>
-          <button id="r-csv" class="btn">Descargar CSV</button>
+          <button id="r-sheet" class="btn">📊 Google Sheets</button>
+          <button id="r-csv" class="btn btn-ghost btn-sm" title="Descargar CSV">CSV</button>
           <button id="r-publish" class="btn btn-primary"></button>
         </div>
       </div>
+      <div id="r-sheet-msg"></div>
       <div class="card table-wrap"><table id="r-table" class="results"></table></div>
       <p class="muted small">Haz clic en un alumno para ver sus respuestas y corregir a mano (por ejemplo, aceptar otra forma de escribir una respuesta).</p>
       <div id="r-detail"></div>
     </section>
   </main>
+
+  <dialog id="sheets-dialog" class="sheets-dialog">
+    <form id="sheets-form" method="dialog">
+      <h2>Conectar con Google Sheets</h2>
+      <p class="muted small">Pega la URL de la aplicación web de Apps Script y la clave que pusiste en el script. Solo se pide una vez y queda guardada en tu cuenta de profe.</p>
+      <label>URL de la aplicación web <input id="s-url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <label>Clave <input id="s-key" required autocomplete="off"></label>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">Guardar</button>
+        <button class="btn btn-ghost" type="button" id="s-cancel">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="js/profe-examenes.js"></script>
 </body>

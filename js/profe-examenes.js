@@ -386,6 +386,75 @@ $("r-publish").onclick = async () => {
   } finally { btn.disabled = false; }
 };
 
+// =============== Google Sheets (vía Apps Script en el Drive del profe) ===============
+async function sheetsConfig(ask) {
+  let cfg = null;
+  try { cfg = (await getDoc(doc(db, "config", "sheets"))).data() ?? null; } catch (e) { console.error(e); }
+  if (cfg && !ask) return cfg;
+  $("s-url").value = cfg?.url ?? "";
+  $("s-key").value = cfg?.key ?? "";
+  $("sheets-dialog").showModal();
+  const ok = await new Promise(res => {
+    $("sheets-form").onsubmit = e => { e.preventDefault(); res(true); };
+    $("s-cancel").onclick = () => res(false);
+  });
+  $("sheets-dialog").close();
+  if (!ok) return null;
+  cfg = { url: $("s-url").value.trim(), key: $("s-key").value.trim() };
+  await setDoc(doc(db, "config", "sheets"), cfg);
+  return cfg;
+}
+
+function sheetPayload() {
+  const { exam: x, roster, attempts } = R;
+  const qs = x.questions;
+  const rows = roster.map(s => {
+    const a = attempts[s.id], g = a ? gradeOf(s.id) : null;
+    return [s.displayName, s.username, groupName(s.groupId), stateOf(a),
+      g ? g.points : "", g ? g.total : "", g ? Math.round((g.points / g.total) * 100) / 10 : "",
+      ...qs.map(q => (g ? g.detail[q.id] : ""))];
+  });
+  const graded = roster.filter(s => attempts[s.id]).map(s => gradeOf(s.id));
+  const questions = [["#", "Tipo", "Pregunta", "Respuesta correcta", "% de aciertos"],
+    ...qs.map((q, i) => [i + 1, TYPE_LABEL[q.type], q.prompt, correctText(q, R.key.answers[q.id]),
+      graded.length ? graded.reduce((t, g) => t + g.detail[q.id], 0) / graded.length : ""])];
+  return {
+    examId: x.id,
+    title: `${x.title} · Resultados`,
+    meta: [["Examen", x.title], ["Unidad", x.unit], ["Grupos", x.groupIds.map(groupName).join(", ")],
+      ["Actualizado", new Date().toLocaleString("es-MX")]],
+    headers: ["Nombre", "Usuario", "Grupo", "Estado", "Puntos", "Total", "Calificación (0-10)", ...qs.map((_, i) => `P${i + 1}`)],
+    rows,
+    questions
+  };
+}
+
+$("r-sheet").onclick = async () => {
+  const cfg = await sheetsConfig(false);
+  if (!cfg) return;
+  const btn = $("r-sheet"), msg = $("r-sheet-msg");
+  btn.disabled = true;
+  btn.textContent = "Creando hoja…";
+  msg.innerHTML = "";
+  try {
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" }, // evita la verificación previa de CORS
+      body: JSON.stringify({ key: cfg.key, ...sheetPayload() })
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Error en Apps Script");
+    msg.innerHTML = `<div class="notice">✅ Hoja lista en tu Drive (carpeta “Key City – Resultados”). <a href="${esc(out.url)}" target="_blank" rel="noopener"><strong>Abrir en Google Sheets ↗</strong></a></div>`;
+  } catch (e) {
+    console.error(e);
+    msg.innerHTML = `<div class="notice">⚠️ No se pudo crear la hoja (${esc(e.message)}). <button class="btn btn-sm" id="r-sheet-fix">Revisar conexión</button></div>`;
+    $("r-sheet-fix").onclick = () => sheetsConfig(true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "📊 Google Sheets";
+  }
+};
+
 $("r-csv").onclick = () => {
   const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
   const rows = R.roster.map(s => {
