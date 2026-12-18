@@ -1,8 +1,8 @@
-import { db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc } from "./firebase.js";
+import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc } from "./firebase.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  collection, doc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
+  collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc,
   serverTimestamp, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
@@ -188,8 +188,52 @@ function renderStudents() {
       <div class="grow"><strong>${esc(s.displayName)}</strong>
         <div class="meta mono">${esc(s.username)}${s.active ? "" : " · desactivada"}</div></div>
       <select data-move="${s.id}" aria-label="Grupo">${opts(s.groupId)}</select>
+      <button class="btn btn-sm" data-reset="${s.id}" title="Cambiar contraseña">🔑 Contraseña</button>
       <button class="btn btn-sm ${s.active ? "btn-danger" : ""}" data-toggle="${s.id}">${s.active ? "Desactivar" : "Activar"}</button>
     </div>`).join("") : `<p class="muted">No hay alumnos aquí.</p>`;
+}
+
+// ---------- Cambiar la contraseña de un alumno (vía el Apps Script común de la escuela) ----------
+$("student-list").addEventListener("click", async e => {
+  const id = e.target.dataset.reset;
+  if (!id) return;
+  const s = students.find(x => x.id === id);
+  const pw = makePassword();
+  if (!confirm(`¿Darle a ${s.displayName} una contraseña nueva? La anterior dejará de funcionar.`)) return;
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = "Cambiando…";
+  try {
+    const cfg = (await getDoc(doc(db, "config", "sheets"))).data();
+    if (!cfg?.url) throw new Error("Primero conecta el Apps Script de la escuela en 📝 Exámenes → Resultados → 📊 Google Sheets.");
+    const res = await fetch(cfg.url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ key: cfg.key, action: "resetPassword", idToken: await auth.currentUser.getIdToken(), studentUid: id, newPassword: pw })
+    });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error || "Error en Apps Script");
+    showNewPassword(s, pw);
+  } catch (err) {
+    console.error(err);
+    alert(`No se pudo cambiar la contraseña.\n\n${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🔑 Contraseña";
+  }
+});
+
+function showNewPassword(s, pw) {
+  const box = document.createElement("div");
+  box.className = "notice";
+  box.innerHTML = `✅ Nueva contraseña de <strong>${esc(s.displayName)}</strong>: usuario <span class="mono">${esc(s.username)}</span> · contraseña <span class="mono"><strong>${esc(pw)}</strong></span>
+    <div class="actions"><button class="btn btn-sm btn-primary">🖨️ Imprimir tarjeta</button></div>`;
+  box.querySelector("button").onclick = () => {
+    $("print-area").innerHTML = `<div class="cred"><b>${esc(SITE_NAME)}</b>${esc(s.displayName)} · ${esc(groupName(s.groupId))}<br>
+      Usuario: <span class="mono">${esc(s.username)}</span><br>Contraseña: <span class="mono">${esc(pw)}</span></div>`;
+    window.print();
+  };
+  $("student-list").before(box);
 }
 
 $("student-list").addEventListener("change", async e => {
