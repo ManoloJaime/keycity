@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js";
 
-await requireRole("teacher");
+const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
 document.getElementById("logout").onclick = logout;
 
@@ -420,6 +420,8 @@ function sheetPayload() {
       graded.length ? graded.reduce((t, g) => t + g.detail[q.id], 0) / graded.length : ""])];
   return {
     examId: x.id,
+    teacherEmail: me.email,
+    teacherName: meProfile.displayName || me.email,
     title: `${x.title} · Resultados`,
     meta: [["Examen", x.title], ["Unidad", x.unit], ["Grupos", x.groupIds.map(groupName).join(", ")],
       ["Actualizado", new Date().toLocaleString("es-MX")]],
@@ -444,7 +446,7 @@ $("r-sheet").onclick = async () => {
     });
     const out = await res.json();
     if (!out.ok) throw new Error(out.error || "Error en Apps Script");
-    msg.innerHTML = `<div class="notice">✅ Hoja lista en tu Drive (carpeta “Key City – Resultados”). <a href="${esc(out.url)}" target="_blank" rel="noopener"><strong>Abrir en Google Sheets ↗</strong></a></div>`;
+    msg.innerHTML = `<div class="notice">✅ Hoja lista y compartida contigo. En Drive la encuentras en <strong>Compartidos conmigo</strong>; desde ahí puedes agregar un acceso directo o hacer una copia donde quieras. <a href="${esc(out.url)}" target="_blank" rel="noopener"><strong>Abrir en Google Sheets ↗</strong></a></div>`;
   } catch (e) {
     console.error(e);
     msg.innerHTML = `<div class="notice">⚠️ No se pudo crear la hoja (${esc(e.message)}). <button class="btn btn-sm" id="r-sheet-fix">Revisar conexión</button></div>`;
