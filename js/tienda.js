@@ -1,5 +1,5 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218d";
-import { ITEMS, SLOTS, SPRITES, avatarHtml, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=20261218d";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218e";
+import { ITEMS, SLOTS, SPRITES, avatarHtml, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=20261218e";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -101,6 +101,9 @@ async function purchase(id) {
   if (coins < it.price) return msg(`Te faltan ${it.price - coins} monedas. ¡Saca buenas calificaciones! 📝`);
   if (!confirm(`¿Comprar "${it.name}" por ${it.price} monedas?`)) return;
   try {
+    const priceDoc = await getDoc(doc(db, "shop", id));
+    if (!priceDoc.exists()) return msg("La tienda aún no está lista: tu profe debe abrir La Tienda una vez para cargar los precios.");
+    if (priceDoc.data().price !== it.price) return msg("El precio cambió. Recarga la página e intenta de nuevo.");
     const b = writeBatch(db);
     b.update(doc(db, "users", uid), { coins: coins - it.price, lastPurchase: id });
     b.set(doc(db, "users", uid, "items", id), { at: serverTimestamp() });
@@ -113,7 +116,9 @@ async function purchase(id) {
     msg(`¡Listo! Ya tienes: ${it.name} 🎉`, true);
   } catch (e) {
     console.error(e);
-    msg("No se pudo comprar. Recarga la página e intenta de nuevo.");
+    msg(e.code === "permission-denied"
+      ? "La compra fue rechazada por las reglas de Firebase. Avísale a tu profe (revisar reglas de la tienda)."
+      : `No se pudo comprar (${e.code || e.message}). Recarga la página e intenta de nuevo.`);
   }
 }
 
