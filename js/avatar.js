@@ -133,8 +133,9 @@ const spriteUrl = (name, dir) => `${SPRITES.base}${name}_${dir}.webp?v=${SPRITES
 export function avatarHtml(look = {}, teacher = false, dir = 0) {
   if (!SPRITES.enabled) return avatarSvg(look, teacher, dir);
   dir = ((Math.round(Number(dir)) || 0) % 8 + 8) % 8;
-  const acc = ["back", "hat", "face", "hand"]
-    .map(s => look[s]).filter(id => id && SPRITES.items.has(id))
+  const ids = ["back", "hat", "face", "hand"].map(s => look[s]);
+  if (teacher && !look.hat) ids.push("gorra_profe"); // gorra distintiva del profe (si ya tiene renders)
+  const acc = ids.filter(id => id && SPRITES.items.has(id))
     .map(id => `<img class="sp-layer" src="${spriteUrl(id, dir)}" alt="">`).join("");
   const mask = `url('${spriteUrl("cuerpo", dir)}')`;
   return `<div class="sprite">
