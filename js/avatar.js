@@ -131,28 +131,48 @@ function spritesOn() {
 export const SPRITES = {
   enabled: spritesOn(),
   base: "img/avatar/",
-  v: "2",                                  // súbelo si reemplazas imágenes
+  v: "3",                                  // súbelo si reemplazas imágenes
   frame: { w: 640, h: 640, feet: 620 },    // tamaño del render y altura (px) donde quedan los pies
-  items: new Set(["gorra_roja"])           // accesorios que ya tienen sus 8 renders
+  items: new Set(["gorra_roja"]),          // accesorios que ya tienen sus 8 renders
+  walk: { frames: 11, items: new Set(["gorra_roja"]) } // tiras <capa>_<dir>_caminar.webp (11 cuadros en fila)
 };
 
 const spriteUrl = (name, dir) => `${SPRITES.base}${name}_${dir}.webp?v=${SPRITES.v}`;
+const walkUrl = (name, dir) => `${SPRITES.base}${name}_${dir}_caminar.webp?v=${SPRITES.v}`;
 
 // Capas: color del alumno (máscara del cuerpo) × sombreado del cuerpo, detalles y accesorios.
 // Cada render ya viene recortado por lo que tiene delante, así que el orden es fijo.
-export function avatarHtml(look = {}, teacher = false, dir = 0) {
+// walk = true agrega las tiras de caminar; se ven solo mientras el avatar tiene la clase .walking (La Plaza).
+export function avatarHtml(look = {}, teacher = false, dir = 0, walk = false) {
   if (!SPRITES.enabled) return avatarSvg(look, teacher, dir);
   dir = ((Math.round(Number(dir)) || 0) % 8 + 8) % 8;
   const ids = ["back", "hat", "face", "hand"].map(s => look[s]);
   if (teacher && !look.hat) ids.push("gorra_profe"); // gorra distintiva del profe (si ya tiene renders)
-  const acc = ids.filter(id => id && SPRITES.items.has(id))
-    .map(id => `<img class="sp-layer" src="${spriteUrl(id, dir)}" alt="">`).join("");
+  const accIds = ids.filter(id => id && SPRITES.items.has(id));
+  const acc = accIds.map(id => `<img class="sp-layer" src="${spriteUrl(id, dir)}" alt="">`).join("");
   const mask = `url('${spriteUrl("cuerpo", dir)}')`;
   const f = SPRITES.frame;
+  let anim = "";
+  if (walk) {
+    const strip = name => `background-image:url('${walkUrl(name, dir)}')`;
+    const wmask = `url('${walkUrl("cuerpo", dir)}')`;
+    // Un accesorio sin tira de caminar se queda con su imagen fija para no desaparecer
+    const wacc = accIds.map(id => SPRITES.walk.items.has(id)
+      ? `<div class="sp-strip" style="${strip(id)}"></div>`
+      : `<img class="sp-layer" src="${spriteUrl(id, dir)}" alt="">`).join("");
+    anim = `<div class="sp-anim">
+      <div class="sp-color sp-strip" style="-webkit-mask-image:${wmask};mask-image:${wmask}"></div>
+      <div class="sp-strip sp-shade" style="${strip("cuerpo")}"></div>
+      <div class="sp-strip" style="${strip("detalles")}"></div>
+      ${wacc}
+    </div>`;
+  }
   return `<div class="sprite" style="aspect-ratio:${f.w}/${f.h};margin-bottom:-${(((f.h - f.feet) / f.w) * 100).toFixed(2)}%">
-    <div class="sp-color" style="-webkit-mask-image:${mask};mask-image:${mask}"></div>
-    <img class="sp-layer sp-shade" src="${spriteUrl("cuerpo", dir)}" alt="">
-    <img class="sp-layer" src="${spriteUrl("detalles", dir)}" alt="">
-    ${acc}
+    <div class="sp-still">
+      <div class="sp-color" style="-webkit-mask-image:${mask};mask-image:${mask}"></div>
+      <img class="sp-layer sp-shade" src="${spriteUrl("cuerpo", dir)}" alt="">
+      <img class="sp-layer" src="${spriteUrl("detalles", dir)}" alt="">
+      ${acc}
+    </div>${anim}
   </div>`;
 }

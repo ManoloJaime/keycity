@@ -149,8 +149,22 @@ td input { padding: .35em .5em; }
 
 /* Personaje 3D por capas (renders) */
 .sprite { position: relative; width: 100%; isolation: isolate; } /* proporción y pies: SPRITES.frame en avatar.js */
-.sprite > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sprite > *, .sp-still > *, .sp-anim > * { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sp-color { background: var(--c); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .sp-shade { mix-blend-mode: multiply; }
 .avatar.has-sprite { width: clamp(44px, 8.6%, 93px); }
-.avatar.has-sprite.walking .sprite { animation: bob .32s ease-in-out infinite; }
+/* Caminar: tiras de 11 cuadros (avatar.js → SPRITES.walk). El rebote ya viene en la animación. */
+.sp-anim { visibility: hidden; }
+.sp-strip { background-size: 1100% 100%; background-repeat: no-repeat;
+  -webkit-mask-size: 1100% 100%; mask-size: 1100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.avatar.walking .sp-anim { visibility: visible; }
+.avatar.walking .sp-still { visibility: hidden; }
+.avatar.walking .sp-strip { animation: kc-walk var(--kc-walk, .8s) steps(11) infinite; }
+@keyframes kc-walk {
+  from { background-position: 0 0; -webkit-mask-position: 0 0; mask-position: 0 0; }
+  to { background-position: 110% 0; -webkit-mask-position: 110% 0; mask-position: 110% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar.walking .sp-anim { visibility: hidden; }
+  .avatar.walking .sp-still { visibility: visible; }
+}

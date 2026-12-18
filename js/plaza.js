@@ -1,10 +1,10 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218g";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218h";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { avatarHtml, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261218g";
+import { avatarHtml, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261218h";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";
@@ -99,7 +99,7 @@ function placeAvatar(id, p) {
   el.style.zIndex = Math.round(p.y);
   el.style.setProperty("--c", p.color);
   const look = lookOf(p), dir = Number(p.dir) || 0, lookKey = JSON.stringify(look) + (p.teacher ? "T" : "") + dir;
-  if (el._look !== lookKey) { el.querySelector(".fig").innerHTML = avatarHtml(look, !!p.teacher, dir); el._look = lookKey; }
+  if (el._look !== lookKey) { el.querySelector(".fig").innerHTML = avatarHtml(look, !!p.teacher, dir, true); el._look = lookKey; }
   if (dist > 1) {
     el.classList.add("walking");
     clearTimeout(el._wt);

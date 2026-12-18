@@ -1,6 +1,6 @@
-import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=20261218g";
+import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=20261218h";
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { seededShuffle, gradeAttempt, correctText, isAnswered } from "./grading.js?v=20261218g";
+import { seededShuffle, gradeAttempt, correctText, isAnswered } from "./grading.js?v=20261218h";
 
 const { user, profile } = await requireRole("student");
 applySiteName();
