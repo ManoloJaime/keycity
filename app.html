@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/libros.css">
 </head>
 <body>
   <header class="topbar">
@@ -21,17 +22,22 @@
     </section>
 
     <nav class="districts" aria-label="Zonas de la ciudad">
-      <a class="district active" href="app.html">📚 <span>Biblioteca<small>Materiales</small></span></a>
+      <a class="district here" href="app.html">📚 <span>Biblioteca<small>Materiales</small></span></a>
       <a class="district" href="escuela.html">🏫 <span>La Escuela<small>Exámenes</small></span></a>
       <a class="district" href="plaza.html">🏙️ <span>La Plaza<small>Chat</small></span></a>
       <a class="district" href="tienda.html">🛍️ <span>La Tienda<small>Tu personaje</small></span></a>
     </nav>
 
+    <div id="book-banner"></div>
     <div class="toolbar">
       <div id="unit-filter" class="chips"></div>
-      <input id="search" type="search" placeholder="Buscar material…">
+      <input id="search" type="search" placeholder="Buscar…">
     </div>
-    <div id="materials" class="grid"><p class="empty">Cargando…</p></div>
+    <div id="book"><p class="empty">Cargando…</p></div>
+    <section id="extras" class="s-unit" hidden>
+      <h2>⭐ Extras de tu profe</h2>
+      <div id="materials" class="grid"></div>
+    </section>
   </main>
 
   <dialog id="viewer">

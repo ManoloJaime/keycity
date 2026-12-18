@@ -11,14 +11,14 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="site-name">Key City</span><small>Ayuntamiento · Panel del profesor</small></div>
-    <div class="who"><a class="btn btn-ghost btn-sm" href="profe-examenes.html">📝 Exámenes</a><a class="btn btn-ghost btn-sm" href="plaza.html">🏙️ La Plaza</a><a class="btn btn-ghost btn-sm" href="tienda.html">🛍️ Tienda</a><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" href="libros.html">📖 Libros</a><a class="btn btn-ghost btn-sm" href="profe-examenes.html">📝 Exámenes</a><a class="btn btn-ghost btn-sm" href="plaza.html">🏙️ La Plaza</a><a class="btn btn-ghost btn-sm" href="tienda.html">🛍️ Tienda</a><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
   </header>
 
   <main class="container">
     <nav class="tabs">
       <button data-tab="grupos" class="active">Grupos</button>
       <button data-tab="alumnos">Alumnos</button>
-      <button data-tab="materiales">Materiales</button>
+      <button data-tab="materiales">Extras</button>
     </nav>
 
     <!-- GRUPOS -->
@@ -51,7 +51,8 @@
     <!-- MATERIALES -->
     <section id="tab-materiales" class="tab">
       <form id="material-form" class="card">
-        <h2 id="material-form-title">Nuevo material</h2>
+        <h2 id="material-form-title">Nuevo material extra</h2>
+        <p class="muted small">Para materiales fuera del libro. El contenido de cada libro se maneja en 📖 Libros.</p>
         <div class="row">
           <label>Título <input id="m-title" required maxlength="100"></label>
           <label>Unidad <input id="m-unit" required maxlength="40" placeholder="Unit 1" list="units"></label>

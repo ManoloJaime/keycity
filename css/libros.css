@@ -1,0 +1,61 @@
+/* Biblioteca de libros (profesor) y libro del alumno */
+.tiny { font-size: .78rem; }
+.spacer { flex: 1; }
+.colors { display: flex; flex-wrap: wrap; gap: .45em; }
+.swatch { width: 1.9em; height: 1.9em; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 2px var(--line); cursor: pointer; }
+.swatch.on { box-shadow: 0 0 0 3px var(--asphalt); }
+
+/* Tarjetas de libro */
+.book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.2em; }
+.book-card { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: .6em; }
+.book-cover { aspect-ratio: 3 / 4; border-radius: 6px 14px 14px 6px; background: var(--bc); position: relative; display: grid; place-items: center;
+  padding: 1em 1em 1em 1.6em; box-shadow: inset 10px 0 0 rgba(0,0,0,.18), 0 8px 18px rgba(35,38,58,.18); transition: transform .15s; }
+.book-cover::after { content: ""; position: absolute; inset: 12% 10% auto 22%; height: 3px; background: rgba(255,255,255,.5); border-radius: 2px; }
+.book-card:hover .book-cover { transform: translateY(-4px) rotate(-1deg); }
+.book-card:focus-visible .book-cover { outline: 3px solid var(--taxi); }
+.book-title { color: #fff; font-family: "Baloo 2"; font-weight: 800; font-size: 1.3rem; text-align: center; line-height: 1.1; text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+.book-info { display: flex; flex-direction: column; }
+
+/* Editor */
+.book-head-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; }
+.unit-card { padding: 1.1em 1.2em; }
+.unit-head { display: flex; align-items: center; gap: .5em; margin-bottom: .8em; }
+.unit-badge { background: var(--asphalt); color: var(--taxi); font-weight: 800; border-radius: 999px; padding: .15em .8em; font-size: .8rem; white-space: nowrap; }
+.unit-title { font-family: "Baloo 2"; font-weight: 800; font-size: 1.15rem; border-color: transparent; background: var(--sidewalk); }
+.topic { border-left: 4px solid var(--line); margin: 0 0 1em .4em; padding: .2em 0 .2em 1em; }
+.topic-head { display: flex; align-items: center; gap: .5em; margin-bottom: .5em; }
+.topic-dot { width: .7em; height: .7em; border-radius: 50%; background: var(--sign); flex: none; margin-left: -1.45em; }
+.topic-title { font-weight: 800; border-color: transparent; background: #fff; border-bottom: 2px solid var(--line); border-radius: 0; padding: .3em .2em; }
+.topic-items { display: flex; flex-direction: column; gap: .35em; margin-bottom: .5em; }
+.b-item { display: flex; align-items: center; gap: .5em; background: var(--sidewalk); border-radius: 10px; padding: .4em .6em; }
+.b-icon { font-size: 1.15rem; }
+.b-item .grow { flex: 1; min-width: 0; }
+.pub-pill { font-size: .72rem; font-weight: 800; background: #d8f3e3; color: #0f5c38; border-radius: 999px; padding: .05em .6em; margin-left: .3em; }
+.add-topic { color: var(--sign); }
+.item-dialog { border: 0; border-radius: var(--radius); padding: 1.5em; width: min(520px, 94vw); }
+.item-dialog::backdrop { background: rgba(20,23,51,.6); }
+
+/* Publicar */
+.p-unit-head, .p-topic-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; }
+.p-unit-head h3 { margin: 0; }
+.p-topic { margin: 1em 0 0; padding-top: .8em; border-top: 2px solid var(--line); }
+.p-topic-head { margin-bottom: .5em; }
+.p-item { display: flex; align-items: center; gap: .6em; margin: 0 0 .35em; padding: .5em .7em; border: 2px solid var(--line); border-radius: 10px; font-weight: 600; cursor: pointer; }
+.p-item input { width: 1.2em; height: 1.2em; margin: 0; accent-color: var(--sign); flex: none; }
+.p-item .grow { flex: 1; }
+.p-item.on { border-color: var(--sign); background: #eaf7f0; }
+.p-state { font-size: .78rem; font-weight: 800; color: var(--muted); }
+.p-item.on .p-state { color: var(--sign); }
+
+/* Libro del alumno */
+.book-banner { display: flex; align-items: center; gap: 1em; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 1em 1.2em; margin-bottom: 1.2em; }
+.book-mini { width: 54px; aspect-ratio: 3 / 4; border-radius: 3px 8px 8px 3px; background: var(--bc); box-shadow: inset 5px 0 0 rgba(0,0,0,.18); flex: none; }
+.book-banner h2 { margin: 0; }
+.s-unit { margin-bottom: 2em; }
+.s-unit > h2 { display: flex; align-items: center; gap: .5em; }
+.s-topic { margin: 0 0 1.2em; }
+.s-topic > h3 { font-size: 1.05rem; color: var(--muted); margin-bottom: .6em; }
+.type-game .material-top { background: #e07a1f; }
+.type-practice .material-top { background: #00a6a6; }
+.type-material .material-top { background: var(--brick); }
+.district.here { box-shadow: 0 0 0 4px var(--taxi); }

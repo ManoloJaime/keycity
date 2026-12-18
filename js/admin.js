@@ -227,7 +227,7 @@ function resetMaterialForm() {
   editingId = null;
   $("material-form").reset();
   document.querySelectorAll("#m-groups input").forEach(i => (i.checked = false));
-  $("material-form-title").textContent = "Nuevo material";
+  $("material-form-title").textContent = "Nuevo material extra";
   $("m-cancel").hidden = true;
   $("m-error").textContent = "";
 }

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Libros (profesor)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/escuela.css">
+  <link rel="stylesheet" href="css/libros.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>Ayuntamiento · Libros</small></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" href="admin.html">← Panel</a><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs">
+      <button data-tab="books" class="active">📖 Biblioteca de libros</button>
+      <button data-tab="publish">📣 Publicar por grupo</button>
+    </nav>
+
+    <!-- LIBROS -->
+    <section id="tab-books" class="tab active">
+      <div id="view-books">
+        <div class="title-row"><h1>Libros de la escuela</h1><button id="new-book" class="btn btn-primary">+ Nuevo libro</button></div>
+        <div id="book-list" class="book-grid"><p class="muted">Cargando…</p></div>
+      </div>
+
+      <div id="view-book" hidden>
+        <button id="back-books" class="btn btn-ghost btn-sm">← Todos los libros</button>
+        <div class="card mt book-head">
+          <div class="row">
+            <label>Título del libro <input id="b-title" maxlength="80"></label>
+            <label>Nivel / descripción <input id="b-level" maxlength="80" placeholder="Ej. A1 · 1° de secundaria"></label>
+          </div>
+          <div class="book-head-foot">
+            <div id="b-colors" class="colors"></div>
+            <span class="spacer"></span>
+            <button id="b-save" class="btn btn-primary btn-sm">Guardar</button>
+            <button id="b-delete" class="btn btn-danger btn-sm">Borrar libro</button>
+          </div>
+          <p id="b-groups" class="muted small"></p>
+        </div>
+        <div id="units"></div>
+        <button id="add-unit" class="btn btn-primary">+ Unidad</button>
+      </div>
+    </section>
+
+    <!-- PUBLICAR -->
+    <section id="tab-publish" class="tab">
+      <div class="card">
+        <div class="row">
+          <label>Grupo <select id="p-group"></select></label>
+          <label>Libro de este grupo <select id="p-book"></select></label>
+        </div>
+        <p id="p-summary" class="muted"></p>
+      </div>
+      <div id="p-tree"></div>
+    </section>
+  </main>
+
+  <!-- Formulario de contenido -->
+  <dialog id="item-dialog" class="item-dialog">
+    <form id="item-form" method="dialog">
+      <h2 id="i-heading">Nuevo contenido</h2>
+      <p id="i-where" class="muted small"></p>
+      <label>Tipo
+        <select id="i-type">
+          <option value="material">📄 Material (PDF, documento, presentación)</option>
+          <option value="video">🎬 Video</option>
+          <option value="audio">🎧 Audio</option>
+          <option value="game">🎮 Juego (Wordwall, Quizlet, Genially…)</option>
+          <option value="practice">🎯 Práctica de La Escuela</option>
+        </select>
+      </label>
+      <label>Título <input id="i-title" maxlength="100"></label>
+      <label id="i-url-wrap">Link <input id="i-url" type="url" placeholder="https://…"></label>
+      <p id="i-hint" class="muted tiny"></p>
+      <label id="i-practice-wrap" hidden>Práctica
+        <select id="i-practice"></select>
+      </label>
+      <label>Descripción (opcional) <textarea id="i-desc" rows="2" maxlength="300"></textarea></label>
+      <p id="i-error" class="error"></p>
+      <div class="actions">
+        <button class="btn btn-primary" id="i-save" type="submit" value="save">Guardar</button>
+        <button class="btn btn-ghost" type="button" id="i-cancel">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/libros.js"></script>
+</body>
+</html>

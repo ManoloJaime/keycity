@@ -5,96 +5,113 @@ const { profile } = await requireRole("student");
 applySiteName();
 document.getElementById("logout").onclick = logout;
 
+const $ = id => document.getElementById(id);
 const first = (profile.displayName || profile.username).split(" ")[0];
-document.getElementById("who").textContent = profile.username;
-document.getElementById("hello").textContent = `Hi, ${first}! 👋`;
-
-const groupEl = document.getElementById("group-name");
-const list = document.getElementById("materials");
-const chipsEl = document.getElementById("unit-filter");
-const searchEl = document.getElementById("search");
+$("who").textContent = profile.username;
+$("hello").textContent = `Hi, ${first}! 👋`;
 
 const TYPES = {
-  pdf:   { icon: "📄", label: "Documento" },
-  video: { icon: "🎬", label: "Video" },
-  audio: { icon: "🎧", label: "Audio" },
-  link:  { icon: "🔗", label: "Página web" }
+  material: { icon: "📄", label: "Material", action: "Abrir" },
+  pdf:      { icon: "📄", label: "Documento", action: "Abrir" },
+  video:    { icon: "🎬", label: "Video", action: "Ver" },
+  audio:    { icon: "🎧", label: "Audio", action: "Escuchar" },
+  game:     { icon: "🎮", label: "Juego", action: "Jugar" },
+  practice: { icon: "🎯", label: "Práctica", action: "Practicar" },
+  link:     { icon: "🔗", label: "Página web", action: "Abrir" }
 };
 
-let materials = [];
-let unit = "Todas";
-let term = "";
+let units = [], items = [], extras = [];
+let unitFilter = "all", term = "";
 
+// ---------- Cargar ----------
 if (!profile.groupId) {
-  list.innerHTML = `<p class="empty">Todavía no tienes grupo. Avísale a tu profesor.</p>`;
+  $("book").innerHTML = `<p class="empty">Todavía no tienes grupo. Avísale a tu profe.</p>`;
 } else {
-  getDoc(doc(db, "groups", profile.groupId))
-    .then(s => { if (s.exists()) groupEl.textContent = `Grupo ${s.data().name}`; })
-    .catch(() => {});
   try {
-    const snap = await getDocs(query(collection(db, "materials"),
-      where("groupIds", "array-contains", profile.groupId)));
-    materials = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => a.unit.localeCompare(b.unit, "es", { numeric: true })
-        || (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
-    renderChips();
+    const gs = await getDoc(doc(db, "groups", profile.groupId));
+    const group = gs.exists() ? gs.data() : {};
+    $("group-name").textContent = group.name ? `Grupo ${group.name}` : "";
+
+    const jobs = [getDocs(query(collection(db, "materials"), where("groupIds", "array-contains", profile.groupId)))];
+    if (group.bookId) {
+      jobs.push(
+        getDoc(doc(db, "books", group.bookId)),
+        getDocs(collection(db, "books", group.bookId, "units")),
+        getDocs(query(collection(db, "books", group.bookId, "items"), where("publishedTo", "array-contains", profile.groupId)))
+      );
+    }
+    const [ms, bs, us, is] = await Promise.all(jobs);
+    extras = ms.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (bs?.exists()) {
+      const b = bs.data();
+      $("book-banner").innerHTML = `<div class="book-banner"><span class="book-mini" style="--bc:${esc(b.color || "#16794a")}"></span>
+        <div><p class="muted small" style="margin:0">Tu libro</p><h2>${esc(b.title)}</h2>${b.level ? `<p class="muted small" style="margin:0">${esc(b.level)}</p>` : ""}</div></div>`;
+      units = us.docs.map(d => ({ id: d.id, topics: [], ...d.data() })).sort((a, b) => a.order - b.order);
+      items = is.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order);
+    }
     render();
   } catch (e) {
     console.error(e);
-    list.innerHTML = `<p class="empty">No se pudieron cargar los materiales.</p>`;
+    $("book").innerHTML = `<p class="empty">No se pudo cargar tu biblioteca.</p>`;
   }
 }
 
-function renderChips() {
-  const units = ["Todas", ...new Set(materials.map(m => m.unit))];
-  chipsEl.innerHTML = units.map(u =>
-    `<button class="chip ${u === unit ? "active" : ""}" data-unit="${esc(u)}">${esc(u)}</button>`).join("");
+// ---------- Pintar ----------
+const matches = it => !term || `${it.title} ${it.description ?? ""}`.toLowerCase().includes(term);
+
+function card(it, kind) {
+  const t = TYPES[it.type] ?? TYPES.link;
+  return `<article class="material type-${esc(it.type)}">
+    <div class="material-top"><span>${t.icon} ${t.label}</span></div>
+    <div class="material-body">
+      <h3>${esc(it.title)}</h3>
+      <p>${esc(it.description)}</p>
+      <button class="btn btn-primary btn-sm" data-open="${kind}:${it.id}">${t.action}</button>
+    </div>
+  </article>`;
 }
 
 function render() {
-  const t = term.toLowerCase();
-  const shown = materials.filter(m =>
-    (unit === "Todas" || m.unit === unit) &&
-    (!t || `${m.title} ${m.description ?? ""}`.toLowerCase().includes(t)));
-  if (!shown.length) {
-    list.innerHTML = `<p class="empty">${materials.length ? "Nada coincide con tu búsqueda." : "Aún no hay materiales para tu grupo."}</p>`;
-    return;
-  }
-  list.innerHTML = shown.map(m => {
-    const ty = TYPES[m.type] ?? TYPES.link;
-    return `<article class="material type-${esc(m.type)}">
-      <div class="material-top"><span>${ty.icon} ${ty.label}</span><span class="unit">${esc(m.unit)}</span></div>
-      <div class="material-body">
-        <h3>${esc(m.title)}</h3>
-        <p>${esc(m.description)}</p>
-        <button class="btn btn-primary btn-sm" data-id="${m.id}">Abrir</button>
-      </div>
-    </article>`;
+  const visibleUnits = units.filter(u => items.some(i => i.unitId === u.id));
+  $("unit-filter").innerHTML = visibleUnits.length > 1
+    ? [`<button class="chip ${unitFilter === "all" ? "active" : ""}" data-unit="all">Todas</button>`,
+       ...visibleUnits.map(u => `<button class="chip ${unitFilter === u.id ? "active" : ""}" data-unit="${u.id}">${esc(u.title)}</button>`)].join("")
+    : "";
+
+  const html = visibleUnits.filter(u => unitFilter === "all" || unitFilter === u.id).map(u => {
+    const topics = [...u.topics, { id: null, title: "Otros" }].map(t => {
+      const list = items.filter(i => i.unitId === u.id && (t.id ? i.topicId === t.id : !u.topics.some(x => x.id === i.topicId)) && matches(i));
+      return list.length ? `<div class="s-topic"><h3>${esc(t.title)}</h3><div class="grid">${list.map(i => card(i, "b")).join("")}</div></div>` : "";
+    }).join("");
+    return topics ? `<section class="s-unit"><h2>📘 ${esc(u.title)}</h2>${topics}</section>` : "";
   }).join("");
+
+  const ex = extras.filter(matches);
+  $("extras").hidden = !ex.length || unitFilter !== "all";
+  $("materials").innerHTML = ex.map(m => card(m, "x")).join("");
+
+  $("book").innerHTML = html || (ex.length ? "" : `<p class="empty">${items.length || extras.length ? "Nada coincide con tu búsqueda." : "Tu profe todavía no ha publicado contenidos. ¡Pronto! 📚"}</p>`);
 }
 
-chipsEl.addEventListener("click", e => {
-  const b = e.target.closest(".chip");
-  if (!b) return;
-  unit = b.dataset.unit;
-  renderChips();
-  render();
-});
-searchEl.addEventListener("input", () => { term = searchEl.value.trim(); render(); });
+$("unit-filter").addEventListener("click", e => { if (e.target.dataset.unit) { unitFilter = e.target.dataset.unit; render(); } });
+$("search").addEventListener("input", () => { term = $("search").value.trim().toLowerCase(); render(); });
 
-// Visor
-const viewer = document.getElementById("viewer");
-const frame = document.getElementById("viewer-frame");
-list.addEventListener("click", e => {
-  const b = e.target.closest("[data-id]");
+// ---------- Abrir ----------
+const viewer = $("viewer"), frame = $("viewer-frame");
+const GAME_EMBED = /\/embed|view\.genial\.ly|learningapps\.org|h5p\.com|liveworksheets\.com/i;
+
+document.querySelector("main").addEventListener("click", e => {
+  const b = e.target.closest("[data-open]");
   if (!b) return;
-  const m = materials.find(x => x.id === b.dataset.id);
-  const embed = embedUrl(m.url);
-  if (!embed) { window.open(m.url, "_blank", "noopener"); return; }
-  document.getElementById("viewer-title").textContent = m.title;
-  document.getElementById("viewer-open").href = m.url;
-  frame.src = embed;
+  const [kind, id] = b.dataset.open.split(":");
+  const it = (kind === "b" ? items : extras).find(x => x.id === id);
+  if (it.type === "practice") { location.href = `examen.html?id=${encodeURIComponent(it.examId)}`; return; }
+  const src = it.type === "game" ? (GAME_EMBED.test(it.url) ? it.url : null) : embedUrl(it.url);
+  if (!src) { window.open(it.url, "_blank", "noopener"); return; }
+  $("viewer-title").textContent = it.title;
+  $("viewer-open").href = it.url;
+  frame.src = src;
   viewer.showModal();
 });
-document.getElementById("viewer-close").onclick = () => viewer.close();
+$("viewer-close").onclick = () => viewer.close();
 viewer.addEventListener("close", () => { frame.src = "about:blank"; });

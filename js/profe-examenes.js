@@ -185,7 +185,7 @@ function buildExam() {
   const groupIds = [...document.querySelectorAll("#e-groups input:checked")].map(i => i.value);
   const timeLimitMin = mode === "exam" ? Math.max(0, Math.min(180, parseInt($("e-time").value, 10) || 0)) : 0;
   if (!title || !unit) throw "Escribe título y unidad.";
-  if (!groupIds.length) throw "Elige al menos un grupo.";
+  if (!groupIds.length && mode === "exam") throw "Elige al menos un grupo.";
   if (!qs.length) throw "Agrega al menos una pregunta.";
   const questions = [], answers = {};
   qs.forEach((q, i) => {
