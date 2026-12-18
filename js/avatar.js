@@ -119,8 +119,19 @@ export function avatarSvg(look = {}, teacher = false, dir = 0) {
 // ================= Personaje 3D (renders de Blender) =================
 // Modo de prueba: solo se usa si la dirección lleva ?sprites=1. Cuando estén todos los accesorios,
 // se cambia enabled a true para todos.
+// ?sprites=1 lo activa y se recuerda en este navegador; ?sprites=0 lo apaga.
+function spritesOn() {
+  try {
+    const q = new URLSearchParams(location.search).get("sprites");
+    if (q === "0") localStorage.removeItem("kc-sprites");
+    else if (q !== null) localStorage.setItem("kc-sprites", "1");
+    return localStorage.getItem("kc-sprites") === "1";
+  } catch (e) {
+    return typeof location !== "undefined" && new URLSearchParams(location.search).get("sprites") === "1";
+  }
+}
 export const SPRITES = {
-  enabled: typeof location !== "undefined" && new URLSearchParams(location.search).has("sprites"),
+  enabled: spritesOn(),
   base: "img/avatar/",
   v: "1",                                  // súbelo si reemplazas imágenes
   items: new Set(["gorra_roja"])           // accesorios que ya tienen sus 8 renders
