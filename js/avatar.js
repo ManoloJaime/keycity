@@ -142,6 +142,47 @@ export const SPRITES = {
 const spriteUrl = (name, dir, pose = "") => `${SPRITES.base}${name}_${dir}${pose ? "_" + pose : ""}.webp?v=${SPRITES.v}`;
 const walkUrl = (name, dir) => `${SPRITES.base}${name}_${dir}_caminar.webp?v=${SPRITES.v}`;
 
+// ---------- Cambios sin parpadeo ----------
+// El navegador necesita descargar y decodificar cada imagen antes de dibujarla. Si se reemplaza el
+// personaje antes de eso, queda un hueco de uno o varios cuadros (el parpadeo). Por eso:
+//  · preloadSprites() descarga y decodifica una lista de imágenes (una sola vez por imagen), y
+//  · swapAvatar() deja la pose anterior en pantalla hasta que la nueva está lista.
+const decoded = new Map(); // url → { img, ready }
+export function preloadSprites(urls) {
+  return Promise.all(urls.map(url => {
+    let e = decoded.get(url);
+    if (!e) {
+      const img = new Image();
+      img.src = url;
+      e = { img, ready: img.decode().catch(() => {}) }; // guardar img mantiene la imagen decodificada
+      decoded.set(url, e);
+    }
+    return e.ready;
+  }));
+}
+const urlsIn = html => [...html.matchAll(/img\/avatar\/[^'"\s)]+/g)].map(m => m[0]);
+
+// Pone html en el contenedor cuando sus imágenes ya están listas. Si llega otro cambio mientras tanto, gana el último.
+export function swapAvatar(box, html) {
+  const token = (box._swap = (box._swap || 0) + 1);
+  const put = () => { if (box._swap === token) box.innerHTML = html; };
+  if (!SPRITES.enabled) return put();
+  preloadSprites(urlsIn(html)).then(put); // también la primera vez: el personaje aparece ya completo
+}
+
+// Precarga en segundo plano las 8 direcciones de un personaje (parado, sentado y caminando)
+const warmed = new Set();
+export function warmAvatar(look = {}, teacher = false) {
+  if (!SPRITES.enabled) return;
+  const key = JSON.stringify(look) + (teacher ? "T" : "");
+  if (warmed.has(key)) return;
+  warmed.add(key);
+  const urls = [];
+  for (let d = 0; d < 8; d++) urls.push(...urlsIn(avatarHtml(look, teacher, d, true)), ...urlsIn(avatarHtml(look, teacher, d, false, true)));
+  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 300));
+  idle(() => preloadSprites([...new Set(urls)]));
+}
+
 // Capas: color del alumno (máscara del cuerpo) × sombreado del cuerpo, detalles y accesorios.
 // Cada render ya viene recortado por lo que tiene delante, así que el orden es fijo.
 // walk = true agrega las tiras de caminar; se ven solo mientras el avatar tiene la clase .walking (La Plaza).

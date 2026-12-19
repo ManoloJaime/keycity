@@ -1,5 +1,5 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219a";
-import { ITEMS, SLOTS, SPRITES, avatarHtml, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=20261219a";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219b";
+import { ITEMS, SLOTS, SPRITES, avatarHtml, swapAvatar, warmAvatar, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=20261219b";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -52,7 +52,8 @@ render();
 // ---------- Pintar ----------
 function render() {
   $("preview").style.setProperty("--c", color);
-  $("preview").innerHTML = avatarHtml(trying, isT, view);
+  swapAvatar($("preview"), avatarHtml(trying, isT, view)); // sin parpadeo al girar o probarse algo
+  warmAvatar(trying, isT);
   $("worn").innerHTML = Object.entries(trying).map(([s, id]) =>
     `<span class="worn-chip">${esc(ITEMS[id].name)} <button data-off="${s}" aria-label="Quitar">✕</button></span>`).join("") || `<span class="muted tiny">Sin accesorios</span>`;
   const changed = JSON.stringify(lookOf(trying)) !== JSON.stringify(lookOf(saved));
