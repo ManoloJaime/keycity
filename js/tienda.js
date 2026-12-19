@@ -1,5 +1,5 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218h";
-import { ITEMS, SLOTS, SPRITES, avatarHtml, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=20261218h";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219a";
+import { ITEMS, SLOTS, SPRITES, avatarHtml, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=20261219a";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";

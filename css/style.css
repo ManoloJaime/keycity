@@ -153,16 +153,17 @@ td input { padding: .35em .5em; }
 .sp-color { background: var(--c); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .sp-shade { mix-blend-mode: multiply; }
 .avatar.has-sprite { width: clamp(44px, 8.6%, 93px); }
-/* Caminar: tiras de 11 cuadros (avatar.js → SPRITES.walk). El rebote ya viene en la animación. */
+/* Caminar: tiras de 10 cuadros (avatar.js → SPRITES.walk.frames). El rebote ya viene en la animación.
+   Si cambia el número de cuadros N: background/mask-size = N×100%, steps(N) y la posición final = N/(N−1)×100%. */
 .sp-anim { visibility: hidden; }
-.sp-strip { background-size: 1100% 100%; background-repeat: no-repeat;
-  -webkit-mask-size: 1100% 100%; mask-size: 1100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.sp-strip { background-size: 1000% 100%; background-repeat: no-repeat;
+  -webkit-mask-size: 1000% 100%; mask-size: 1000% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .avatar.walking .sp-anim { visibility: visible; }
 .avatar.walking .sp-still { visibility: hidden; }
-.avatar.walking .sp-strip { animation: kc-walk var(--kc-walk, .8s) steps(11) infinite; }
+.avatar.walking .sp-strip { animation: kc-walk var(--kc-walk, .8s) steps(10) infinite; }
 @keyframes kc-walk {
   from { background-position: 0 0; -webkit-mask-position: 0 0; mask-position: 0 0; }
-  to { background-position: 110% 0; -webkit-mask-position: 110% 0; mask-position: 110% 0; }
+  to { background-position: 111.111% 0; -webkit-mask-position: 111.111% 0; mask-position: 111.111% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .avatar.walking .sp-anim { visibility: hidden; }

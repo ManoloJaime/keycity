@@ -1,10 +1,10 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261218h";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219a";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { avatarHtml, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261218h";
+import { avatarHtml, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261219a";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";
@@ -98,8 +98,10 @@ function placeAvatar(id, p) {
   el.style.top = `${p.y / 6}%`;
   el.style.zIndex = Math.round(p.y);
   el.style.setProperty("--c", p.color);
-  const look = lookOf(p), dir = Number(p.dir) || 0, lookKey = JSON.stringify(look) + (p.teacher ? "T" : "") + dir;
-  if (el._look !== lookKey) { el.querySelector(".fig").innerHTML = avatarHtml(look, !!p.teacher, dir, true); el._look = lookKey; }
+  const look = lookOf(p), dir = Number(p.dir) || 0, sit = !!p.sit && dist <= 1;
+  const lookKey = JSON.stringify(look) + (p.teacher ? "T" : "") + dir + (sit ? "S" : "");
+  if (el._look !== lookKey) { el.querySelector(".fig").innerHTML = avatarHtml(look, !!p.teacher, dir, true, sit); el._look = lookKey; }
+  if (id === uid) { mySit = sit; updateSitBtn(); }
   if (dist > 1) {
     el.classList.add("walking");
     clearTimeout(el._wt);
@@ -111,7 +113,22 @@ function placeAvatar(id, p) {
   el._x = p.x; el._y = p.y;
 }
 
-function dropAvatar(id) { els.get(id)?.remove(); els.delete(id); }
+function dropAvatar(id) { els.get(id)?.remove(); els.delete(id); if (id === uid) { mySit = false; updateSitBtn(); } }
+
+// Sentarse / pararse. Va en una actualización aparte para que caminar funcione aunque las reglas no la acepten.
+let mySit = false;
+function updateSitBtn() {
+  const b = $("sit-btn");
+  b.disabled = !inRoom || !els.has(uid);
+  b.textContent = mySit ? "🧍 Pararse" : "🪑 Sentarse";
+}
+function setSit(on) {
+  return update(playerRef(), { sit: on ? true : null }).catch(err => {
+    console.error(err);
+    if (on) $("chat-status").textContent = "No se pudo sentar (revisa las reglas de la base de datos).";
+  });
+}
+$("sit-btn").onclick = () => { if (inRoom) setSit(!mySit); };
 
 function showBubble(id, text) {
   const el = els.get(id);
@@ -283,6 +300,7 @@ $("room").addEventListener("click", e => {
   const here = me ? currentPos(me) : { x, y };
   const fromX = here.x, fromY = here.y;
   walkUntil = Date.now() + (Math.hypot(x - fromX, y - fromY) / 260) * 1000;
+  if (mySit) setSit(false);
   update(playerRef(), { x, y, dir: dirFrom(x - fromX, y - fromY) }).catch(console.error);
 });
 

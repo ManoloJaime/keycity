@@ -131,27 +131,32 @@ function spritesOn() {
 export const SPRITES = {
   enabled: spritesOn(),
   base: "img/avatar/",
-  v: "3",                                  // súbelo si reemplazas imágenes
-  frame: { w: 640, h: 640, feet: 620 },    // tamaño del render y altura (px) donde quedan los pies
-  items: new Set(["gorra_roja"]),          // accesorios que ya tienen sus 8 renders
-  walk: { frames: 11, items: new Set(["gorra_roja"]) } // tiras <capa>_<dir>_caminar.webp (11 cuadros en fila)
+  v: "4",                                  // súbelo si reemplazas imágenes
+  frame: { w: 640, h: 640, feet: 611 },    // tamaño del render y altura (px) donde quedan los pies
+  zoom: 13 / 12,                           // los renders finales usan Ortho Scale 13: se agrandan para verse igual que antes
+  items: new Set(["gorra_roja"]),          // accesorios que ya tienen sus 8 renders (parado)
+  sit: new Set(["gorra_roja"]),            // accesorios con render sentado: <capa>_<dir>_sentado.webp
+  walk: { frames: 10, items: new Set(["gorra_roja"]) } // tiras <capa>_<dir>_caminar.webp (10 cuadros en fila)
 };
 
-const spriteUrl = (name, dir) => `${SPRITES.base}${name}_${dir}.webp?v=${SPRITES.v}`;
+const spriteUrl = (name, dir, pose = "") => `${SPRITES.base}${name}_${dir}${pose ? "_" + pose : ""}.webp?v=${SPRITES.v}`;
 const walkUrl = (name, dir) => `${SPRITES.base}${name}_${dir}_caminar.webp?v=${SPRITES.v}`;
 
 // Capas: color del alumno (máscara del cuerpo) × sombreado del cuerpo, detalles y accesorios.
 // Cada render ya viene recortado por lo que tiene delante, así que el orden es fijo.
 // walk = true agrega las tiras de caminar; se ven solo mientras el avatar tiene la clase .walking (La Plaza).
-export function avatarHtml(look = {}, teacher = false, dir = 0, walk = false) {
+// sit = true usa los renders de la pose sentado.
+export function avatarHtml(look = {}, teacher = false, dir = 0, walk = false, sit = false) {
   if (!SPRITES.enabled) return avatarSvg(look, teacher, dir);
   dir = ((Math.round(Number(dir)) || 0) % 8 + 8) % 8;
   const ids = ["back", "hat", "face", "hand"].map(s => look[s]);
   if (teacher && !look.hat) ids.push("gorra_profe"); // gorra distintiva del profe (si ya tiene renders)
   const accIds = ids.filter(id => id && SPRITES.items.has(id));
-  const acc = accIds.map(id => `<img class="sp-layer" src="${spriteUrl(id, dir)}" alt="">`).join("");
-  const mask = `url('${spriteUrl("cuerpo", dir)}')`;
-  const f = SPRITES.frame;
+  const pose = sit ? "sentado" : "";
+  // Un accesorio sin render sentado usa el de parado
+  const acc = accIds.map(id => `<img class="sp-layer" src="${spriteUrl(id, dir, sit && SPRITES.sit.has(id) ? pose : "")}" alt="">`).join("");
+  const mask = `url('${spriteUrl("cuerpo", dir, pose)}')`;
+  const f = SPRITES.frame, z = SPRITES.zoom;
   let anim = "";
   if (walk) {
     const strip = name => `background-image:url('${walkUrl(name, dir)}')`;
@@ -167,11 +172,12 @@ export function avatarHtml(look = {}, teacher = false, dir = 0, walk = false) {
       ${wacc}
     </div>`;
   }
-  return `<div class="sprite" style="aspect-ratio:${f.w}/${f.h};margin-bottom:-${(((f.h - f.feet) / f.w) * 100).toFixed(2)}%">
+  const pct = n => (n * 100).toFixed(2) + "%";
+  return `<div class="sprite" style="aspect-ratio:${f.w}/${f.h};width:${pct(z)};margin-left:-${pct((z - 1) / 2)};margin-bottom:-${pct(((f.h - f.feet) / f.w) * z)}">
     <div class="sp-still">
       <div class="sp-color" style="-webkit-mask-image:${mask};mask-image:${mask}"></div>
-      <img class="sp-layer sp-shade" src="${spriteUrl("cuerpo", dir)}" alt="">
-      <img class="sp-layer" src="${spriteUrl("detalles", dir)}" alt="">
+      <img class="sp-layer sp-shade" src="${spriteUrl("cuerpo", dir, pose)}" alt="">
+      <img class="sp-layer" src="${spriteUrl("detalles", dir, pose)}" alt="">
       ${acc}
     </div>${anim}
   </div>`;
