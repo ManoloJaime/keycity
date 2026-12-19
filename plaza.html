@@ -6,9 +6,9 @@
   <title>Key City · La Plaza</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261219c">
-  <link rel="stylesheet" href="css/escuela.css?v=20261219c">
-  <link rel="stylesheet" href="css/plaza.css?v=20261219c">
+  <link rel="stylesheet" href="css/style.css?v=20261219d">
+  <link rel="stylesheet" href="css/escuela.css?v=20261219d">
+  <link rel="stylesheet" href="css/plaza.css?v=20261219d">
 </head>
 <body>
   <header class="topbar">
@@ -84,7 +84,7 @@
             <g fill="#8d6346"><rect x="730" y="520" width="110" height="12" rx="3"/><rect x="730" y="500" width="110" height="10" rx="3"/><rect x="738" y="532" width="8" height="22"/><rect x="824" y="532" width="8" height="22"/></g>
           </svg>
           <div id="avatars"></div>
-          <div id="drawer" class="chat-drawer">
+          <div id="drawer" class="chat-drawer closed">
             <div class="drawer-body">
               <div id="log" class="log"></div>
               <div class="drawer-foot">
@@ -92,7 +92,7 @@
                 <button id="t-clear" class="btn btn-danger btn-sm" hidden>Borrar historial</button>
               </div>
             </div>
-            <button id="drawer-tab" class="drawer-tab" aria-expanded="true">💬 Chat <span id="unread" class="unread" hidden></span><span class="arrow">▴</span></button>
+            <button id="drawer-tab" class="drawer-tab" aria-expanded="false">💬 Chat <span id="unread" class="unread" hidden></span><span class="arrow">▾</span></button>
           </div>
           <div id="overlay" class="room-overlay" hidden></div>
         </div>
@@ -147,6 +147,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/plaza.js?v=20261219c"></script>
+  <script type="module" src="js/plaza.js?v=20261219d"></script>
 </body>
 </html>

@@ -1,11 +1,11 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219c";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219d";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { avatarHtml, swapAvatar, warmAvatar, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261219c";
-import { watchFocus } from "./foco.js?v=20261219c";
+import { avatarHtml, swapAvatar, warmAvatar, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261219d";
+import { watchFocus } from "./foco.js?v=20261219d";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";
@@ -182,8 +182,8 @@ function addLog(key, m) {
 }
 
 // ================= Pestaña del historial (se oculta hacia arriba) =================
-let drawerClosed = false, unread = 0, joinedAt = Infinity;
-try { drawerClosed = localStorage.getItem("kc-chat-closed") === "1"; } catch (e) { /* sin almacenamiento */ }
+// El historial empieza cerrado al entrar; se abre con la pestaña "💬 Chat" (los mensajes nuevos se cuentan en la burbuja)
+let drawerClosed = true, unread = 0, joinedAt = Infinity;
 const showUnread = () => { $("unread").hidden = !unread; $("unread").textContent = unread > 9 ? "9+" : unread; };
 function setDrawer(closed) {
   drawerClosed = closed;
@@ -191,7 +191,6 @@ function setDrawer(closed) {
   $("drawer-tab").setAttribute("aria-expanded", String(!closed));
   $("drawer-tab").querySelector(".arrow").textContent = closed ? "▾" : "▴";
   if (!closed) { unread = 0; showUnread(); $("log").scrollTop = $("log").scrollHeight; }
-  try { localStorage.setItem("kc-chat-closed", closed ? "1" : "0"); } catch (e) { /* sin almacenamiento */ }
 }
 setDrawer(drawerClosed);
 $("drawer-tab").onclick = e => { e.stopPropagation(); setDrawer(!drawerClosed); };
