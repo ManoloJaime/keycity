@@ -1,9 +1,10 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219b";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219c";
+import { fmtDuration } from "./foco.js?v=20261219c";
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, query, where, writeBatch, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=20261219b";
+import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=20261219c";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
@@ -270,6 +271,15 @@ const gradeOf = uid => gradeAttempt(R.exam.questions, R.key.answers, R.attempts[
 const stateOf = a => !a ? "Sin presentar" : a.status === "submitted" ? "Entregado" : R.exam.status === "open" ? "En curso" : "Entregado (tiempo)";
 const cell = v => v >= 1 ? `<span class="ok">✓</span>` : v > 0 ? `<span class="part">${Math.round(v * 100)}%</span>` : `<span class="bad">✗</span>`;
 
+// Salidas de la página durante el examen (js/foco.js)
+const awayOf = a => ({ count: a?.away?.count ?? 0, ms: a?.away?.ms ?? 0 });
+const awayCell = a => {
+  if (!a) return "—";
+  const w = awayOf(a);
+  return w.count ? `<span class="away-flag" title="Salió ${w.count} ${w.count === 1 ? "vez" : "veces"}, ${fmtDuration(w.ms)} fuera en total">👀 ${w.count} · ${fmtDuration(w.ms)}</span>` : "0";
+};
+const awayMin = a => Math.round((awayOf(a).ms / 60000) * 10) / 10;
+
 function renderResults() {
   const { exam: x, roster, attempts } = R;
   $("r-title").textContent = x.title;
@@ -279,13 +289,14 @@ function renderResults() {
   $("r-publish").textContent = x.resultsPublished ? "Actualizar resultados publicados" : "Publicar resultados";
 
   const qhead = x.questions.map((q, i) => `<th title="${esc(q.prompt)}">${i + 1}</th>`).join("");
-  $("r-table").innerHTML = `<thead><tr><th>Alumno</th><th>Grupo</th><th>Estado</th><th>Puntos</th>${qhead}</tr></thead><tbody>` +
+  $("r-table").innerHTML = `<thead><tr><th>Alumno</th><th>Grupo</th><th>Estado</th><th title="Veces que salió de la página y tiempo fuera">Salidas</th><th>Puntos</th>${qhead}</tr></thead><tbody>` +
     roster.map(s => {
       const a = attempts[s.id];
       const g = a ? gradeOf(s.id) : null;
       const ov = R.key.overrides?.[s.id] ?? {};
       return `<tr data-uid="${s.id}" class="${R.selected === s.id ? "sel" : ""} ${a ? "" : "absent"}">
         <td><strong>${esc(s.displayName)}</strong></td><td>${esc(groupName(s.groupId))}</td><td>${stateOf(a)}</td>
+        <td>${awayCell(a)}</td>
         <td>${g ? `<strong>${g.points}</strong> / ${g.total}` : "—"}</td>
         ${x.questions.map(q => `<td>${g ? cell(g.detail[q.id]) + (q.id in ov ? "<sup>*</sup>" : "") : ""}</td>`).join("")}</tr>`;
     }).join("") + `</tbody>`;
@@ -308,6 +319,7 @@ function renderDetail() {
   $("r-detail").innerHTML = `<div class="card">
     <div class="title-row"><h2>${esc(s.displayName)} · ${g.points} / ${g.total}</h2>
       <button class="btn btn-sm btn-danger" data-reset="${uid}">Reiniciar intento</button></div>
+    <p class="muted">${awayOf(a).count ? `👀 Salió de la página ${awayOf(a).count} ${awayOf(a).count === 1 ? "vez" : "veces"} durante el examen, ${fmtDuration(awayOf(a).ms)} fuera en total.` : "No salió de la página durante el examen."}</p>
     ${R.exam.questions.map((q, i) => {
       const auto = gradeQuestion(q, R.key.answers[q.id], a.answers?.[q.id]);
       const cur = q.id in ov ? ov[q.id] : "auto";
@@ -412,7 +424,8 @@ function sheetPayload() {
     const a = attempts[s.id], g = a ? gradeOf(s.id) : null;
     return [s.displayName, s.username, groupName(s.groupId), stateOf(a),
       g ? g.points : "", g ? g.total : "", g ? Math.round((g.points / g.total) * 100) / 10 : "",
-      ...qs.map(q => (g ? g.detail[q.id] : ""))];
+      ...qs.map(q => (g ? g.detail[q.id] : "")),
+      a ? awayOf(a).count : "", a ? awayMin(a) : ""];
   });
   const graded = roster.filter(s => attempts[s.id]).map(s => gradeOf(s.id));
   const questions = [["#", "Tipo", "Pregunta", "Respuesta correcta", "% de aciertos"],
@@ -425,7 +438,7 @@ function sheetPayload() {
     title: `${x.title} · Resultados`,
     meta: [["Examen", x.title], ["Unidad", x.unit], ["Grupos", x.groupIds.map(groupName).join(", ")],
       ["Actualizado", new Date().toLocaleString("es-MX")]],
-    headers: ["Nombre", "Usuario", "Grupo", "Estado", "Puntos", "Total", "Calificación (0-10)", ...qs.map((_, i) => `P${i + 1}`)],
+    headers: ["Nombre", "Usuario", "Grupo", "Estado", "Puntos", "Total", "Calificación (0-10)", ...qs.map((_, i) => `P${i + 1}`), "Salidas de la página", "Minutos fuera"],
     rows,
     questions
   };
@@ -461,9 +474,10 @@ $("r-csv").onclick = () => {
   const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
   const rows = R.roster.map(s => {
     const a = R.attempts[s.id], g = a ? gradeOf(s.id) : null;
-    return [s.displayName, s.username, groupName(s.groupId), stateOf(a), g?.points ?? "", g?.total ?? "", g ? Math.round((g.points / g.total) * 100) / 10 : ""].map(q).join(",");
+    return [s.displayName, s.username, groupName(s.groupId), stateOf(a), g?.points ?? "", g?.total ?? "", g ? Math.round((g.points / g.total) * 100) / 10 : "",
+      a ? awayOf(a).count : "", a ? awayMin(a) : ""].map(q).join(",");
   });
-  const csv = "﻿Nombre,Usuario,Grupo,Estado,Puntos,Total,Calificación (0-10)\n" + rows.join("\n");
+  const csv = "﻿Nombre,Usuario,Grupo,Estado,Puntos,Total,Calificación (0-10),Salidas,Minutos fuera\n" + rows.join("\n");
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   link.download = `${R.exam.title.replace(/[^\w-]+/g, "_")}.csv`;

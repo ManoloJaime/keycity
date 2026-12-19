@@ -92,3 +92,7 @@
 .drawer-tab .arrow { color: var(--taxi); }
 .unread { background: var(--brick); color: #fff; border-radius: 999px; font-size: .72rem; padding: 0 .5em; line-height: 1.5; }
 @media (max-width: 600px) { .drawer-body .log { font-size: .8rem; padding: .4em .7em; } .drawer-foot span { display: none; } }
+
+/* Alumno que salió de la página (otra pestaña, ventana o app) */
+.avatar.away .fig { opacity: .45; filter: grayscale(.5); transition: opacity .3s; }
+.avatar.away .tag { opacity: .7; }

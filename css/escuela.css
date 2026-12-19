@@ -108,3 +108,5 @@ table.results tr.absent { color: var(--muted); cursor: default; }
 [hidden] { display: none !important; }
 .sheets-dialog { border: 0; border-radius: var(--radius); padding: 1.5em; width: min(520px, 94vw); }
 .sheets-dialog::backdrop { background: rgba(20,23,51,.6); }
+
+.away-flag { color: #b45309; font-weight: 600; white-space: nowrap; }

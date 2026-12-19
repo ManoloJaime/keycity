@@ -1,6 +1,7 @@
-import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=20261219b";
+import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=20261219c";
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { seededShuffle, gradeAttempt, correctText, isAnswered } from "./grading.js?v=20261219b";
+import { watchFocus, fmtDuration } from "./foco.js?v=20261219c";
+import { seededShuffle, gradeAttempt, correctText, isAnswered } from "./grading.js?v=20261219c";
 
 const { user, profile } = await requireRole("student");
 applySiteName();
@@ -154,6 +155,7 @@ async function runExam() {
         ${exam.timeLimitMin ? `<li>Tienes <strong>${exam.timeLimitMin} minutos</strong> desde que presionas "Comenzar". El reloj sigue corriendo aunque cierres la página.</li>` : "<li>No hay límite de tiempo.</li>"}
         <li>Tus respuestas se guardan solas mientras contestas.</li>
         <li>Al terminar el tiempo, el examen se entrega automáticamente.</li>
+        <li>👀 Si sales de esta página (a otra pestaña, ventana o aplicación), se registra cuántas veces y cuánto tiempo, y tu profe lo verá.</li>
       </ul>
       <button id="start" class="btn btn-primary">Comenzar</button></div>`;
     await new Promise(res => ($("start").onclick = res));
@@ -179,11 +181,28 @@ async function runExam() {
   const deadline = exam.timeLimitMin ? att.startedAt.toMillis() + exam.timeLimitMin * 60000 : null;
   let locked = false, saveTimer = null, ticker = null;
 
-  body.innerHTML = drawQuestions(qs, answers, { seed }) +
+  body.innerHTML = `<div id="away-note" class="notice" hidden></div>` + drawQuestions(qs, answers, { seed }) +
     `<div class="actions center"><button id="submit" class="btn btn-primary">Entregar examen</button></div>`;
+
+  // Salidas de la página: se guardan aparte para no afectar el guardado de respuestas si las reglas no las aceptan
+  const away = { count: att.away?.count ?? 0, ms: att.away?.ms ?? 0 };
+  const saveAway = () => updateDoc(ref, { away: { count: away.count, ms: Math.round(away.ms) } })
+    .catch(e => console.warn("No se pudo registrar la salida:", e.code));
+  const showAway = () => {
+    const n = $("away-note");
+    if (!n || !away.count) return;
+    n.hidden = false;
+    n.textContent = `👀 Saliste del examen ${away.count} ${away.count === 1 ? "vez" : "veces"} (${fmtDuration(away.ms)} fuera). Tu profe puede verlo.`;
+  };
+  showAway();
+  const focus = watchFocus({
+    onLeave: () => { if (locked) return; away.count++; saveAway(); },
+    onReturn: ms => { if (locked) return; away.ms += ms; saveAway(); showAway(); }
+  });
 
   const lock = () => {
     locked = true;
+    focus.stop();
     clearTimeout(saveTimer); clearInterval(ticker);
     body.querySelectorAll("input,select,button").forEach(el => (el.disabled = true));
   };

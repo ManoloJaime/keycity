@@ -1,10 +1,11 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219b";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261219c";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { avatarHtml, swapAvatar, warmAvatar, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261219b";
+import { avatarHtml, swapAvatar, warmAvatar, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=20261219c";
+import { watchFocus } from "./foco.js?v=20261219c";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 const isT = profile.role === "teacher";
@@ -112,8 +113,9 @@ function placeAvatar(id, p) {
     el._wt = setTimeout(() => el.classList.remove("walking"), secs * 1000);
   }
   el.classList.toggle("teacher", !!p.teacher);
+  el.classList.toggle("away", !!p.away); // salió de la página (otra pestaña, ventana o app)
   el.classList.toggle("me", id === uid);
-  el.querySelector(".tag").textContent = p.teacher ? `⭐ ${p.name}` : p.name;
+  el.querySelector(".tag").textContent = (p.teacher ? `⭐ ${p.name}` : p.name) + (p.away ? " 💤" : "");
   el._x = p.x; el._y = p.y;
 }
 
@@ -133,6 +135,18 @@ function setSit(on) {
   });
 }
 $("sit-btn").onclick = () => { if (inRoom) setSit(!mySit); };
+
+// Ausente: si el alumno se va a otra pestaña, ventana o aplicación, su personaje se ve como ausente.
+// Va en una actualización aparte, igual que sentarse.
+function setAway(on) {
+  if (!inRoom) return;
+  update(playerRef(), { away: on ? true : null }).catch(e => console.warn("No se pudo marcar ausencia:", e.code));
+}
+let focusWatch = null;
+function startFocusWatch() {
+  if (isT || focusWatch) return;
+  focusWatch = watchFocus({ minMs: 3000, onLeave: () => setAway(true), onReturn: () => setAway(false) });
+}
 
 function showBubble(id, text) {
   const el = els.get(id);
@@ -211,6 +225,7 @@ async function enterAsPlayer() {
     const spot = { x: 500 + (Math.random() * 300 - 150), y: 520 + Math.random() * 35 };
     await set(playerRef(), { x: Math.round(spot.x), y: Math.round(spot.y), name: myName, color: myColor, ...lookOf(myLook), ...(isT ? { teacher: true } : {}) });
     inRoom = true;
+    startFocusWatch();
     overlay("");
   } catch (e) {
     console.error(e);
@@ -423,10 +438,11 @@ function renderPeople() {
   ]);
   const hhmm = ms => new Date(ms - offset).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
   $("t-people").innerHTML = [...ids].map(id => {
-    const s = sanctionsAll[id] || {}, here = !!online[id];
+    const s = sanctionsAll[id] || {}, here = !!online[id], gone = !!online[id]?.away;
     const flags = [s.mutedUntil > t ? `🔇 hasta ${hhmm(s.mutedUntil)}` : "", s.kickedUntil > t ? `🚪 fuera hasta ${hhmm(s.kickedUntil)}` : ""].filter(Boolean).join(" · ");
+    const status = [gone ? "💤 fuera de la página" : "", flags].filter(Boolean).join(" · ");
     return `<div class="person ${here ? "" : "away"}">
-      <div><strong>${esc(members[id]?.name ?? online[id]?.name ?? "?")}</strong> ${here ? "🟢" : ""}<div class="muted tiny">${flags}</div></div>
+      <div><strong>${esc(members[id]?.name ?? online[id]?.name ?? "?")}</strong> ${here ? (gone ? "🟡" : "🟢") : ""}<div class="muted tiny">${status}</div></div>
       <div class="person-actions">
         <button class="btn btn-sm" data-mute="5" data-id="${id}">🔇 5 min</button>
         <button class="btn btn-sm" data-mute="15" data-id="${id}">🔇 15</button>
