@@ -1,9 +1,9 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221b";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221c";
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp,
   query, where, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { newId } from "./grading.js?v=20261221b";
+import { newId } from "./grading.js?v=20261221c";
 
 await requireRole("teacher");
 applySiteName();

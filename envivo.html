@@ -6,8 +6,8 @@
   <title>Key City · En vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261221b">
-  <link rel="stylesheet" href="css/envivo.css?v=20261221b">
+  <link rel="stylesheet" href="css/style.css?v=20261221c">
+  <link rel="stylesheet" href="css/envivo.css?v=20261221c">
 </head>
 <body>
   <header class="topbar">
@@ -45,6 +45,7 @@
         <div id="calls" class="calls"><p class="muted">Cargando…</p></div>
       </div>
 
+      <p class="center"><button id="b-settings-lobby" class="btn">⚙️ Probar cámara, micrófono y bocina</button></p>
       <p class="muted tiny center privacy">🔒 Al entrar, el navegador te pedirá permiso para usar la cámara y el micrófono. La videollamada no se graba y solo la ven quienes están en ella.</p>
     </section>
 
@@ -60,12 +61,41 @@
       <div class="controls">
         <button id="b-mic" class="ctl on" aria-pressed="true">🎤 <span>Micrófono</span></button>
         <button id="b-cam" class="ctl on" aria-pressed="true">📷 <span>Cámara</span></button>
+        <button id="b-settings" class="ctl on">⚙️ <span>Ajustes</span></button>
         <button id="b-muteall" class="ctl" hidden>🔇 <span>Silenciar a todos</span></button>
         <button id="b-leave" class="ctl danger">📴 <span>Salir</span></button>
       </div>
     </section>
   </main>
 
-  <script type="module" src="js/envivo.js?v=20261221b"></script>
+  <!-- Ajustes de audio y video -->
+  <dialog id="settings" class="settings">
+    <h2>⚙️ Ajustes de audio y video</h2>
+
+    <label>🎤 Micrófono <select id="s-mic"></select></label>
+    <div class="meter" aria-hidden="true"><div id="s-level"></div></div>
+    <p id="s-mic-msg" class="s-msg"></p>
+
+    <label>📷 Cámara <select id="s-cam"></select></label>
+    <video id="s-preview" autoplay playsinline muted></video>
+
+    <label id="s-spk-row">🔊 Bocina o audífonos <select id="s-spk"></select></label>
+    <button id="s-test" class="btn">🔊 Probar sonido</button>
+    <p id="s-spk-msg" class="s-msg muted"></p>
+
+    <details class="s-help">
+      <summary>¿No funciona?</summary>
+      <ul>
+        <li>Toca el candado 🔒 junto a la dirección de la página y revisa que <strong>Cámara</strong> y <strong>Micrófono</strong> estén en <em>Permitir</em>.</li>
+        <li>Si la barra del micrófono no se mueve al hablar, elige otro micrófono de la lista.</li>
+        <li>Si no oyes el sonido de prueba, elige otra bocina o sube el volumen del equipo.</li>
+        <li>Si pruebas con dos aparatos en el mismo cuarto, usa audífonos en uno: si no, el eco de uno puede silenciar al otro.</li>
+      </ul>
+    </details>
+
+    <div class="actions center"><button id="s-close" class="btn btn-primary">Listo</button></div>
+  </dialog>
+
+  <script type="module" src="js/envivo.js?v=20261221c"></script>
 </body>
 </html>

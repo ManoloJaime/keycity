@@ -1,7 +1,7 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221b";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221c";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221b";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221c";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -80,8 +80,70 @@ if (isT) {
   watchMyCalls({ uid, groupId: profile.groupId }, list => { calls = list; renderCalls(); });
 }
 
+// ================= Dispositivos (micrófono, cámara, bocina) =================
+const pref = k => { try { return localStorage.getItem("kc-" + k) || ""; } catch (e) { return ""; } };
+const setPref = (k, v) => { try { localStorage.setItem("kc-" + k, v); } catch (e) { /* sin almacenamiento */ } };
+const audioC = mic => ({ ...(mic ? { deviceId: { exact: mic } } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+const videoC = cam => ({ ...(cam ? { deviceId: { exact: cam } } : { facingMode: "user" }),
+  width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 } });
+
+// Pide cámara y micrófono con los dispositivos guardados; si alguno ya no existe, usa el predeterminado
+async function getMedia() {
+  const tries = [
+    { audio: audioC(pref("mic")), video: videoC(pref("cam")) },
+    { audio: audioC(""), video: videoC("") },
+    { audio: audioC("") }
+  ];
+  for (const c of tries) { try { return await navigator.mediaDevices.getUserMedia(c); } catch (e) { console.warn(e.name); } }
+  return null;
+}
+async function getTrack(kind, deviceId) {
+  const s = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: audioC(deviceId) } : { video: videoC(deviceId) });
+  return s.getTracks()[0];
+}
+
+// Nivel de sonido (0 a 1) de una pista de audio, para las barritas
+let actx = null;
+const meters = new Map(); // clave → { an, buf, el, tile }
+function ensureAudioCtx() {
+  actx ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === "suspended") actx.resume().catch(() => {});
+  return actx;
+}
+function meter(key, track, el, tileEl) {
+  meters.get(key)?.src?.disconnect();
+  meters.delete(key);
+  if (!track) return;
+  const ctx = ensureAudioCtx();
+  const src = ctx.createMediaStreamSource(new MediaStream([track]));
+  const an = ctx.createAnalyser();
+  an.fftSize = 512;
+  src.connect(an);
+  meters.set(key, { src, an, buf: new Float32Array(an.fftSize), el, tile: tileEl, track });
+  if (!meterLoop) meterLoop = requestAnimationFrame(tickMeters);
+}
+let meterLoop = 0;
+function levelOf(m) {
+  m.an.getFloatTimeDomainData(m.buf);
+  let sum = 0;
+  for (const x of m.buf) sum += x * x;
+  return Math.min(1, Math.sqrt(sum / m.buf.length) * 6);
+}
+function tickMeters() {
+  meterLoop = 0;
+  if (!meters.size) return;
+  for (const [key, m] of meters) {
+    const lv = levelOf(m);
+    if (m.el) m.el.style.width = `${Math.round(lv * 100)}%`;
+    if (m.tile) m.tile.classList.toggle("speaking", lv > 0.12);
+    if (key === "settings") micStatus(lv, m.track);
+  }
+  meterLoop = requestAnimationFrame(tickMeters);
+}
+
 // ================= Dentro de la llamada =================
 let session = null;
+let localStream = null;
 const tiles = new Map(); // uid → elemento
 
 function tile(id, name) {
@@ -91,7 +153,7 @@ function tile(id, name) {
     t.className = "tile" + (id === uid ? " me" : "");
     // El video siempre va en silencio (así nunca lo bloquea el navegador); el sonido va en su propio <audio>
     t.innerHTML = `<video autoplay playsinline muted></video>${id === uid ? "" : "<audio autoplay></audio>"}
-      <div class="avatar-ph"></div><div class="label"><span class="nm"></span> <span class="ic"></span></div><div class="state"></div>`;
+      <div class="avatar-ph"></div><div class="label"><span class="nm"></span> <span class="ic"></span><span class="lvl"><i></i></span></div><div class="state"></div>`;
     $("tiles").append(t);
     tiles.set(id, t);
     layout();
@@ -123,16 +185,10 @@ async function enter(call) {
   if (!call || session) return;
   if (!isT && !(call.studentUid === uid || (call.groupId && call.groupId === profile.groupId))) return alert("Esta llamada no es para ti.");
 
+  ensureAudioCtx(); // se crea con el toque en "Entrar" para que el navegador deje medir el sonido
   // Cámara y micrófono (si los niega, entra solo a ver y escuchar)
-  let stream = null;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true },
-      video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 }, facingMode: "user" }
-    });
-  } catch (e) {
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e2) { stream = null; }
-  }
+  const stream = await getMedia();
+  localStream = stream;
 
   $("lobby").hidden = true;
   $("districts").hidden = true;
@@ -145,20 +201,26 @@ async function enter(call) {
 
   const mine = tile(uid, `${myName} (tú)`);
   if (stream) mine.querySelector("video").srcObject = stream;
+  meter(uid, stream?.getAudioTracks()[0], mine.querySelector(".lvl i"), mine);
   setIcons(uid, { mic: !!stream?.getAudioTracks().length, cam: !!stream?.getVideoTracks().length, teacher: isT });
   syncButtons(stream);
 
   try {
     session = await joinCall({ id: call.id, me: uid, name: myName, teacher: isT, stream }, {
       onPeer: (id, info) => { tile(id, info.name || "?"); setIcons(id, info); },
-      onPeerLeft: id => { tiles.get(id)?.remove(); tiles.delete(id); layout(); },
+      onPeerLeft: id => { meter(id, null); tiles.get(id)?.remove(); tiles.delete(id); layout(); },
       onStream: (id, s) => {
         const t = tile(id);
         const v = t.querySelector("video"), a = t.querySelector("audio");
         const vt = s.getVideoTracks(), at = s.getAudioTracks();
         // Se rearma cada vez que llega una pista para que el navegador tome las nuevas
         if (vt.length && !sameTracks(v.srcObject, vt)) { v.srcObject = new MediaStream(vt); v.play().catch(() => {}); }
-        if (a && at.length && !sameTracks(a.srcObject, at)) { a.srcObject = new MediaStream(at); playAudio(a); }
+        if (a && at.length && !sameTracks(a.srcObject, at)) {
+          a.srcObject = new MediaStream(at);
+          if (pref("spk") && a.setSinkId) a.setSinkId(pref("spk")).catch(() => {});
+          playAudio(a);
+          meter(id, at[0], t.querySelector(".lvl i"), t); // la barrita se mueve si su sonido te llega
+        }
       },
       onState: (id, st) => {
         const t = tiles.get(id);
@@ -182,6 +244,7 @@ async function enter(call) {
     return;
   }
 
+  $("b-settings").onclick = () => openSettings();
   $("b-mic").onclick = () => toggle("audio");
   $("b-cam").onclick = () => toggle("video");
   $("b-muteall").onclick = () => { session.muteAll().catch(console.error); note("🔇 Silenciaste a todos los alumnos."); };
@@ -196,6 +259,7 @@ async function enter(call) {
   $("tiles").onclick = () => $("tiles").querySelectorAll("video, audio").forEach(m => m.play().catch(() => {}));
 
   function toggle(kind) {
+    const stream = localStream;
     const track = stream?.getTracks().find(t => t.kind === kind);
     if (!track) return note(kind === "audio" ? "No hay micrófono disponible." : "No hay cámara disponible.");
     session.setMedia(kind, !track.enabled);
@@ -228,6 +292,9 @@ function syncButtons(stream) {
 function finish(msg) {
   session?.leave();
   session = null;
+  [...meters.keys()].forEach(k => meter(k, null));
+  localStream = null;
+  if ($("settings").open) $("settings").close();
   tiles.forEach(t => t.querySelectorAll("video, audio").forEach(m => (m.srcObject = null)));
   $("b-sound").hidden = true;
   tiles.forEach(t => t.remove());
@@ -241,3 +308,110 @@ function finish(msg) {
 
 // Al cerrar o recargar la página, salir de la llamada (al profe, además, se le termina por la desconexión)
 window.addEventListener("pagehide", () => session?.leave());
+
+
+// ================= Ajustes de audio y video =================
+let preview = null; // cámara y micrófono de prueba cuando aún no estás en una llamada
+let heardAt = 0;
+
+function micStatus(lv, track) {
+  const msg = $("s-mic-msg");
+  if (lv > 0.08) heardAt = Date.now();
+  let text, cls = "";
+  if (!track) { text = "No hay micrófono: revisa el permiso en el candado 🔒 junto a la dirección."; cls = "warn"; }
+  else if (!track.enabled) { text = "Tu micrófono está apagado en la llamada. Actívalo con 🎤."; cls = "warn"; }
+  else if (track.muted) { text = "El sistema tiene en silencio este micrófono. Revisa la configuración de sonido del equipo."; cls = "warn"; }
+  else if (Date.now() - heardAt < 1500) { text = "✓ Se escucha tu micrófono"; cls = "ok"; }
+  else text = "Habla para probar… Si hablas y la barra no se mueve, elige otro micrófono.";
+  if (msg.textContent !== text) { msg.textContent = text; msg.className = "s-msg " + cls; }
+}
+
+async function fillDevices() {
+  const devs = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  const opts = (kind, cur, none) => {
+    const list = devs.filter(d => d.kind === kind);
+    if (!list.length) return `<option value="">${none}</option>`;
+    return list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === cur ? "selected" : ""}>${esc(d.label || `${none.split(" ")[0]} ${i + 1}`)}</option>`).join("");
+  };
+  const cur = kind => (session ? localStream : preview)?.getTracks().find(t => t.kind === kind)?.getSettings().deviceId || "";
+  $("s-mic").innerHTML = opts("audioinput", cur("audio"), "Sin micrófono");
+  $("s-cam").innerHTML = opts("videoinput", cur("video"), "Sin cámara");
+  const canSink = "setSinkId" in HTMLMediaElement.prototype;
+  $("s-spk-row").hidden = !canSink;
+  if (canSink) $("s-spk").innerHTML = opts("audiooutput", pref("spk") || "default", "Bocina predeterminada");
+  $("s-spk-msg").textContent = canSink ? "" : "Este navegador usa la bocina del sistema. Prueba el sonido y ajusta el volumen del equipo.";
+}
+
+function showLocal() {
+  const s = session ? localStream : preview;
+  const v = s?.getVideoTracks();
+  $("s-preview").srcObject = v?.length ? new MediaStream(v) : null;
+  meter("settings", s?.getAudioTracks()[0], $("s-level"));
+}
+
+async function openSettings() {
+  ensureAudioCtx();
+  if (!session && !preview) preview = await getMedia();
+  await fillDevices();
+  showLocal();
+  heardAt = 0;
+  if (!$("settings").open) $("settings").showModal();
+}
+$("b-settings-lobby").onclick = () => openSettings();
+
+async function changeDevice(kind, deviceId) {
+  setPref(kind === "audio" ? "mic" : "cam", deviceId);
+  try {
+    const track = await getTrack(kind, deviceId);
+    if (session) {
+      const old = localStream?.getTracks().find(t => t.kind === kind);
+      if (old) track.enabled = old.enabled; // respeta si lo tenías apagado
+      session.replaceTrack(kind, track);
+      const me = tiles.get(uid);
+      if (me && kind === "video") me.querySelector("video").srcObject = localStream;
+      if (me && kind === "audio") meter(uid, track, me.querySelector(".lvl i"), me);
+      syncButtons(localStream);
+    } else if (preview) {
+      preview.getTracks().filter(t => t.kind === kind).forEach(t => { preview.removeTrack(t); t.stop(); });
+      preview.addTrack(track);
+    }
+    showLocal();
+  } catch (e) {
+    console.warn(e);
+    $(kind === "audio" ? "s-mic-msg" : "s-spk-msg").textContent = "No se pudo usar ese dispositivo. Prueba con otro.";
+  }
+}
+$("s-mic").onchange = e => changeDevice("audio", e.target.value);
+$("s-cam").onchange = e => changeDevice("video", e.target.value);
+$("s-spk").onchange = e => {
+  setPref("spk", e.target.value);
+  document.querySelectorAll("#tiles audio").forEach(a => a.setSinkId?.(e.target.value).catch(() => {}));
+};
+
+// Tono de prueba por la bocina elegida
+$("s-test").onclick = async () => {
+  const ctx = ensureAudioCtx();
+  const dest = ctx.createMediaStreamDestination();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = 523;
+  g.gain.setValueAtTime(0.0001, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.4, ctx.currentTime + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
+  o.connect(g).connect(dest);
+  const a = new Audio();
+  a.srcObject = dest.stream;
+  if (pref("spk") && a.setSinkId) await a.setSinkId(pref("spk")).catch(() => {});
+  await a.play().catch(() => {});
+  o.start();
+  o.stop(ctx.currentTime + 1);
+  $("s-spk-msg").textContent = "¿Escuchaste un tono? Si no, elige otra bocina o sube el volumen del equipo.";
+  setTimeout(() => { a.srcObject = null; }, 1200);
+};
+
+$("s-close").onclick = () => $("settings").close();
+$("settings").addEventListener("close", () => {
+  meter("settings", null);
+  $("s-preview").srcObject = null;
+  if (!session && preview) { preview.getTracks().forEach(t => t.stop()); preview = null; }
+});
+navigator.mediaDevices.addEventListener?.("devicechange", () => { if ($("settings").open) fillDevices(); });

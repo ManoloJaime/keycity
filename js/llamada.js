@@ -8,7 +8,7 @@ import {
   getDatabase, ref, set, update, remove, push, onValue, onChildAdded, onChildRemoved, onChildChanged,
   onDisconnect, query, orderByChild, equalTo, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { app } from "./firebase.js?v=20261221b";
+import { app } from "./firebase.js?v=20261221c";
 
 export const rtdb = getDatabase(app);
 
@@ -212,6 +212,17 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
       update(myPeer, media()).catch(() => {});
     },
     muteAll: () => update(ref(rtdb, `calls/${id}`), { muteAll: Date.now() }),
-    count: () => peers.size + 1
+    count: () => peers.size + 1,
+    // Cambiar de micrófono o cámara sin salir de la llamada
+    replaceTrack(kind, track) {
+      if (stream) {
+        stream.getTracks().filter(t => t.kind === kind).forEach(t => { stream.removeTrack(t); t.stop(); });
+        if (track) stream.addTrack(track);
+      }
+      peers.forEach(p => p.pc.getTransceivers().forEach(tr => {
+        if (tr.receiver.track?.kind === kind) tr.sender.replaceTrack(track).catch(e => console.warn("replaceTrack", e));
+      }));
+      update(myPeer, media()).catch(() => {});
+    }
   };
 }

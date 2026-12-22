@@ -62,3 +62,25 @@
 .district.live { position: relative; }
 .district.live::after { content: ""; position: absolute; top: .45em; right: .55em; width: .65em; height: .65em;
   border-radius: 50%; background: #e53935; box-shadow: 0 0 0 2px #fff; }
+
+/* Ajustes de audio y video */
+.settings { width: min(460px, 94vw); border: 0; border-radius: 14px; padding: 1.1em 1.2em; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.settings::backdrop { background: rgba(10, 12, 18, .55); }
+.settings h2 { margin-top: 0; }
+.settings label { display: flex; flex-direction: column; gap: .3em; font-weight: 700; margin-top: .8em; }
+.settings select { padding: .5em .6em; border-radius: 8px; border: 2px solid #d5d9e3; font: inherit; max-width: 100%; }
+.meter { height: 12px; border-radius: 6px; background: #e6e9f0; overflow: hidden; margin-top: .5em; }
+.meter div { height: 100%; width: 0; background: linear-gradient(90deg, #2bb673, #8bd35b); transition: width .08s linear; }
+.s-msg { font-size: .85rem; margin: .35em 0 0; min-height: 1.2em; }
+.s-msg.ok { color: #1f8f55; font-weight: 700; }
+.s-msg.warn { color: #b45309; font-weight: 700; }
+#s-preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #262a35; margin-top: .5em; transform: scaleX(-1); }
+#s-test { margin-top: .6em; }
+.s-help { margin-top: .9em; font-size: .85rem; }
+.s-help summary { cursor: pointer; font-weight: 700; }
+
+/* Barrita de sonido de cada persona en la llamada */
+.tile .lvl { display: inline-block; width: 26px; height: 6px; margin-left: .35em; border-radius: 3px; background: rgba(255,255,255,.25);
+  vertical-align: middle; overflow: hidden; }
+.tile .lvl i { display: block; height: 100%; width: 0; background: #6ee7a0; transition: width .08s linear; }
+.tile.speaking { box-shadow: 0 0 0 3px #6ee7a0 inset; }
