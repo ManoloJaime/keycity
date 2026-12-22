@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · En vivo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=20261221a">
+  <link rel="stylesheet" href="css/envivo.css?v=20261221a">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>En vivo</small></div>
+    <div class="who">
+      <a id="back-panel" class="btn btn-ghost btn-sm" href="admin.html" hidden>← Panel</a>
+      <button id="logout" class="btn btn-ghost btn-sm">Salir</button>
+    </div>
+  </header>
+
+  <main class="container wide">
+    <nav id="districts" class="districts" aria-label="Zonas de la ciudad" hidden>
+      <a class="district" href="app.html">📚 <span>Biblioteca<small>Materiales</small></span></a>
+      <a class="district" href="escuela.html">🏫 <span>La Escuela<small>Exámenes</small></span></a>
+      <a class="district" href="plaza.html">🏙️ <span>La Plaza<small>Chat</small></span></a>
+      <a class="district" href="tienda.html">🛍️ <span>La Tienda<small>Tu personaje</small></span></a>
+      <a class="district here" href="envivo.html">📹 <span>En vivo<small>Videollamadas</small></span></a>
+    </nav>
+
+    <!-- Antes de entrar -->
+    <section id="lobby">
+      <div id="t-start" class="card" hidden>
+        <h2>Iniciar videollamada</h2>
+        <div class="start-row">
+          <label>Con quién
+            <select id="t-who"><option value="">Cargando…</option></select>
+          </label>
+          <button id="t-go" class="btn btn-primary">📹 Iniciar</button>
+        </div>
+        <p class="muted tiny">Con un grupo entran los alumnos de ese grupo; con un alumno, solo él. Si sales de la página, la llamada termina para todos.</p>
+      </div>
+
+      <div class="card">
+        <h2 id="list-title">Clases en vivo</h2>
+        <div id="calls" class="calls"><p class="muted">Cargando…</p></div>
+      </div>
+
+      <p class="muted tiny center privacy">🔒 Al entrar, el navegador te pedirá permiso para usar la cámara y el micrófono. La videollamada no se graba y solo la ven quienes están en ella.</p>
+    </section>
+
+    <!-- Dentro de la llamada -->
+    <section id="room" hidden>
+      <div class="room-head">
+        <h2 id="room-title">Videollamada</h2>
+        <span id="room-count" class="muted"></span>
+      </div>
+      <p id="room-note" class="notice" hidden></p>
+      <div id="tiles" class="tiles"></div>
+      <div class="controls">
+        <button id="b-mic" class="ctl on" aria-pressed="true">🎤 <span>Micrófono</span></button>
+        <button id="b-cam" class="ctl on" aria-pressed="true">📷 <span>Cámara</span></button>
+        <button id="b-muteall" class="ctl" hidden>🔇 <span>Silenciar a todos</span></button>
+        <button id="b-leave" class="ctl danger">📴 <span>Salir</span></button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/envivo.js?v=20261221a"></script>
+</body>
+</html>

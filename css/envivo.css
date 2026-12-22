@@ -1,0 +1,58 @@
+/* ===== En vivo: videollamadas ===== */
+.start-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .8em; }
+.start-row label { flex: 1 1 260px; display: flex; flex-direction: column; gap: .3em; font-weight: 700; }
+.start-row select { padding: .55em .7em; border-radius: 8px; border: 2px solid #d5d9e3; font: inherit; }
+
+.calls { display: flex; flex-direction: column; gap: .6em; }
+.call { display: flex; align-items: center; justify-content: space-between; gap: .8em; flex-wrap: wrap;
+  padding: .7em .9em; border-radius: 10px; background: #fff4f4; border: 2px solid #ffd2d2; }
+.call-actions { display: flex; gap: .4em; }
+.live-dot { display: inline-block; width: .7em; height: .7em; border-radius: 50%; background: #e53935;
+  box-shadow: 0 0 0 0 rgba(229, 57, 53, .6); animation: live 1.6s infinite; vertical-align: middle; }
+@keyframes live { 70% { box-shadow: 0 0 0 .5em rgba(229, 57, 53, 0); } 100% { box-shadow: 0 0 0 0 rgba(229, 57, 53, 0); } }
+.privacy { margin-top: 1.2em; }
+
+/* Sala */
+#room { background: #14161c; color: #fff; border-radius: 14px; padding: .9em; margin-top: 1em; }
+.room-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; flex-wrap: wrap; }
+.room-head h2 { margin: 0 0 .4em; color: #fff; }
+#room .muted { color: #aab0bf; }
+#room .notice { margin: .4em 0 .8em; }
+
+.tiles { display: grid; gap: .6em; grid-template-columns: 1fr; }
+.tiles[data-n="2"] { grid-template-columns: repeat(2, 1fr); }
+.tiles[data-n="3"], .tiles[data-n="4"] { grid-template-columns: repeat(2, 1fr); }
+.tiles[data-n="5"], .tiles[data-n="6"], .tiles[data-n="7"], .tiles[data-n="8"], .tiles[data-n="9"] { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 640px) {
+  .tiles[data-n="5"], .tiles[data-n="6"], .tiles[data-n="7"], .tiles[data-n="8"], .tiles[data-n="9"] { grid-template-columns: repeat(2, 1fr); }
+}
+.tile { position: relative; aspect-ratio: 16 / 9; background: #262a35; border-radius: 10px; overflow: hidden; }
+.tile video { width: 100%; height: 100%; object-fit: cover; display: block; background: #262a35; }
+.tile.me video { transform: scaleX(-1); } /* tu imagen como en un espejo */
+.tile.teacher { outline: 3px solid var(--taxi, #ffc928); }
+.tile .avatar-ph { position: absolute; inset: 0; display: none; place-items: center; font: 800 2.6rem "Baloo 2", sans-serif;
+  color: #fff; background: #3a4050; }
+.tile.cam-off .avatar-ph { display: grid; }
+.tile.cam-off video { visibility: hidden; }
+.tile .label { position: absolute; left: .5em; bottom: .45em; padding: .15em .55em; border-radius: 6px;
+  background: rgba(0, 0, 0, .6); font-weight: 700; font-size: .85rem; max-width: calc(100% - 1em);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .state { position: absolute; top: .45em; left: .5em; font-size: .78rem; color: #ffd27a; text-shadow: 0 1px 2px #000; }
+
+.controls { display: flex; justify-content: center; flex-wrap: wrap; gap: .5em; margin-top: .9em; }
+.ctl { border: 0; border-radius: 999px; padding: .6em 1.1em; font: 700 .95rem "Nunito", sans-serif;
+  background: #e53935; color: #fff; cursor: pointer; }
+.ctl.on { background: #3a4050; }
+.ctl:disabled { opacity: .45; cursor: not-allowed; }
+.ctl.danger { background: #c62828; }
+#b-muteall { background: #5b6275; }
+@media (max-width: 480px) { .ctl span { display: none; } .ctl { font-size: 1.2rem; padding: .55em .9em; } }
+
+/* Aviso de clase en vivo en las páginas del alumno (js/aviso-envivo.js) */
+.live-banner { display: flex; align-items: center; justify-content: center; gap: .6em; margin: .8em 0 0;
+  padding: .7em 1em; border-radius: 10px; background: #e53935; color: #fff; font-weight: 800; text-decoration: none;
+  box-shadow: 0 4px 14px rgba(229, 57, 53, .35); }
+.live-banner .live-dot { background: #fff; }
+.district.live { position: relative; }
+.district.live::after { content: ""; position: absolute; top: .45em; right: .55em; width: .65em; height: .65em;
+  border-radius: 50%; background: #e53935; box-shadow: 0 0 0 2px #fff; }
