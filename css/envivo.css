@@ -201,3 +201,13 @@ body.fake-fs-on { overflow: hidden; }
   background: #e0a100; color: #14161c; font: 800 .85rem "Nunito", sans-serif; white-space: nowrap; pointer-events: none; }
 .share-badge[hidden] { display: none; }
 @container (max-width: 560px) { .share-badge { font-size: .75rem; } }
+
+/* Estado de la conexión */
+.s-diag { margin-top: 1em; }
+.s-diag summary { cursor: pointer; font-weight: 800; }
+.diag { font-size: .85rem; margin-top: .5em; }
+.diag p { margin: .3em 0; }
+.diag .warn { color: #b45309; font-weight: 700; }
+.diag table { width: 100%; border-collapse: collapse; margin-top: .4em; }
+.diag th, .diag td { text-align: left; padding: .25em .35em; border-bottom: 1px solid #e6e9f0; white-space: nowrap; }
+.diag th { font-size: .75rem; color: #6b7280; }

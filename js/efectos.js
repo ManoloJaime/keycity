@@ -92,21 +92,27 @@ export async function videoPipeline(rawTrack, opts = {}) {
   const soft = canvas(hw, hh), softx = soft.getContext("2d");        // silueta con bordes difuminados
   const pool = [], poolMask = [];
 
-  function compose(frame, mask) {
+  // La silueta se calcula unas 8 veces por segundo (es lo que más cuesta); el video se dibuja en cada cuadro
+  // usando la última silueta. Así el desenfoque gasta mucho menos sin que se note.
+  let haveMask = false;
+  function updateMask(mask) {
+    // 1) Silueta: mezcla 60 % la nueva y 40 % la anterior para que el contorno no tiemble
+    const mx = maskB.getContext("2d");
+    mx.globalCompositeOperation = "copy"; mx.globalAlpha = haveMask ? 0.4 : 0; mx.drawImage(maskA, 0, 0);
+    mx.globalCompositeOperation = "lighter"; mx.globalAlpha = haveMask ? 0.6 : 1; mx.drawImage(mask, 0, 0, hw, hh);
+    mx.globalAlpha = 1;
+    [maskA, maskB] = [maskB, maskA];
+    // 2) Bordes suaves
+    softx.globalCompositeOperation = "copy";
+    if (CAN_FILTER) { softx.filter = "blur(3px)"; softx.drawImage(maskA, 0, 0); softx.filter = "none"; }
+    else softx.drawImage(stepBlur(maskA, hw, hh, 1, poolMask), 0, 0, hw, hh);
+    haveMask = true;
+  }
+  function compose(frame, withMask) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    if (mask) {
-      // 1) Silueta: mezcla 60 % la nueva y 40 % la anterior para que el contorno no tiemble
-      const mx = maskB.getContext("2d");
-      mx.globalCompositeOperation = "copy"; mx.globalAlpha = 0.4; mx.drawImage(maskA, 0, 0);
-      mx.globalCompositeOperation = "lighter"; mx.globalAlpha = 0.6; mx.drawImage(mask, 0, 0, hw, hh);
-      mx.globalAlpha = 1;
-      [maskA, maskB] = [maskB, maskA];
-      // 2) Bordes suaves
-      softx.globalCompositeOperation = "copy";
-      if (CAN_FILTER) { softx.filter = "blur(3px)"; softx.drawImage(maskA, 0, 0); softx.filter = "none"; }
-      else softx.drawImage(stepBlur(maskA, hw, hh, 1, poolMask), 0, 0, hw, hh);
+    if (withMask && haveMask) {
       // 3) Fondo borroso
       if (CAN_FILTER) { bgx.filter = "blur(10px)"; bgx.drawImage(frame, -12, -12, hw + 24, hh + 24); bgx.filter = "none"; }
       else bgx.drawImage(stepBlur(frame, W, H, 4, pool), 0, 0, hw, hh);
@@ -132,26 +138,32 @@ export async function videoPipeline(rawTrack, opts = {}) {
     seg = new window.SelfieSegmentation({ locateFile: f => SS + f });
     // En computadora, el modelo preciso; en celular, el rápido
     seg.setOptions({ modelSelection: IS_PHONE ? 1 : 0 });
-    seg.onResults(r => compose(r.image, r.segmentationMask));
+    seg.onResults(r => { updateMask(r.segmentationMask); compose(r.image, true); });
     await seg.initialize();
   }
 
-  // Con desenfoque: un cuadro por cada cuadro de la cámara. Sin desenfoque: 15 por segundo (para animar las decoraciones).
-  let stopped = false, busy = false, anim = 0;
+  // Con desenfoque: un cuadro por cada cuadro de la cámara; la silueta, cada ~120 ms.
+  // Sin desenfoque: 15 por segundo (para animar las decoraciones).
+  const SEG_MS = 120;
+  let stopped = false, busy = false, anim = 0, lastSeg = 0;
   if (seg) {
     const next = () => (video.requestVideoFrameCallback ? video.requestVideoFrameCallback(frame) : setTimeout(frame, 66));
     async function frame() {
       if (stopped) return;
-      if (!busy && video.readyState >= 2) {
-        busy = true;
-        try { await seg.send({ image: video }); } catch (e) { /* cuadro perdido */ }
-        busy = false;
+      if (video.readyState >= 2) {
+        const now = performance.now();
+        if (!busy && now - lastSeg >= SEG_MS) {
+          busy = true;
+          lastSeg = now;
+          try { await seg.send({ image: video }); } catch (e) { /* cuadro perdido */ }
+          busy = false;
+        } else if (!busy) compose(video, true);
       }
       next();
     }
     next();
   } else {
-    anim = setInterval(() => { if (video.readyState >= 2) compose(video, null); }, 66);
+    anim = setInterval(() => { if (video.readyState >= 2) compose(video, false); }, 66);
   }
 
   const track = out.captureStream(15).getVideoTracks()[0];

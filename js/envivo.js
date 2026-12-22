@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221l";
-import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=c1d32764";
+import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221l";
-import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=20261221l";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=fcf7c6e4";
+import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=4fe8a418";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -71,7 +71,7 @@ if (isT) {
       const label = k === "g" ? `Clase · ${gname(id)}` : `Con ${students.find(s => s.id === id)?.displayName || "alumno"}`;
       const callId = await createCall({ teacherUid: uid, teacherName: myName, kind: k === "g" ? "group" : "one",
         groupId: k === "g" ? id : null, studentUid: k === "s" ? id : null, label });
-      await enter({ id: callId, label, kind: k === "g" ? "group" : "one" });
+      await enter({ id: callId, label, kind: k === "g" ? "group" : "one", mode: callMode() });
     } catch (e) {
       console.error(e);
       alert("No se pudo iniciar la llamada. Revisa las reglas de Realtime Database (nodo calls).");
@@ -370,7 +370,7 @@ async function enter(call) {
   syncButtons(stream);
 
   try {
-    session = await joinCall({ id: call.id, me: uid, name: myName, teacher: isT, stream }, {
+    session = await joinCall({ id: call.id, me: uid, name: myName, teacher: isT, stream, mode: call.mode || "mesh" }, {
       onPeer: (id, info) => { if (info.teacher) teacherIds.add(id); tile(id, info.name || "?"); setIcons(id, info); },
       onPeerLeft: id => { meter(id, null); tiles.get(id)?.remove(); tiles.delete(id); layout(); },
       onStream: (id, s) => {
@@ -405,7 +405,9 @@ async function enter(call) {
     renderEditors(); // ya en la llamada: tus decoraciones se pueden arrastrar
   } catch (e) {
     console.error(e);
-    finish("No se pudo entrar a la llamada. Revisa las reglas de Realtime Database (callPeers y callSignal).");
+    finish(call.mode === "sfu"
+      ? "No se pudo conectar con el servidor de video" + (e?.message ? ` (${e.message})` : "") + ". Intenta de nuevo en un momento."
+      : "No se pudo entrar a la llamada. Revisa las reglas de Realtime Database (callPeers y callSignal).");
     return;
   }
 
@@ -652,6 +654,7 @@ async function openSettings() {
   ensureAudioCtx();
   if (!cam) await openCam(); // en la sala de espera: cámara y micrófono de prueba
   initFxControls();
+  $("s-diag").hidden = !session;
   await fillDevices();
   showLocal();
   heardAt = 0;
@@ -981,10 +984,43 @@ $("s-test").onclick = async () => {
   setTimeout(() => { a.srcObject = null; }, 1200);
 };
 
+// ---------- Estado de la conexión (diagnóstico) ----------
+// Muestra, cada 2 segundos, cómo va tu conexión y lo que recibes de cada persona.
+let diagTimer = 0;
+const LIMIT_TXT = { cpu: "tu equipo va al límite (cierra programas o apaga el desenfoque)", bandwidth: "tu internet de subida no alcanza", other: "otro motivo" };
+const kb = v => (v == null ? "–" : v >= 1000 ? (v / 1000).toFixed(1) + " Mb/s" : v + " kb/s");
+const ms = v => (v == null ? "–" : v + " ms");
+async function drawDiag() {
+  if (!session || !$("s-diag").open) return;
+  let st;
+  try { st = await session.stats(); } catch (e) { return; }
+  const names = id => tiles.get(id)?.querySelector(".nm")?.textContent || id;
+  const head = st.mode === "sfu" ? "Servidor de video (cada quien envía una vez)" : "Directa entre navegadores (malla)";
+  const me = st.mode === "sfu" ? st.server : null;
+  let up = 0, res = "", fps = 0, limit = "";
+  if (me) ({ upKbps: up, sendRes: res, sendFps: fps, limit } = me);
+  else st.peers.forEach(p => { up += p.upKbps || 0; res ||= p.sendRes; fps = Math.max(fps, p.sendFps || 0); limit ||= p.limit; });
+  const rows = st.peers.map(p => `<tr><td>${esc(names(p.uid))}</td><td>${ms(p.rtt ?? me?.rtt)}</td><td>${kb(p.downKbps)}</td>
+    <td>${p.resIn || "–"}${p.fpsIn ? " · " + p.fpsIn + " fps" : ""}</td><td>${p.loss == null ? "–" : p.loss + " %"}</td>
+    ${me ? "" : `<td>${p.route === "relay" ? "TURN" : p.route || "–"}</td>`}</tr>`).join("");
+  $("diag-body").innerHTML = `
+    <p><strong>Conexión:</strong> ${head}${me ? ` · ping al servidor ${ms(me.rtt)} · ruta ${me.route === "relay" ? "por TURN" : me.route || "–"}` : ""}</p>
+    <p><strong>Envías:</strong> ${kb(up)} · ${res || "sin video"}${fps ? " · " + fps + " fps" : ""}${me ? ` · recibes ${kb(me.downKbps)} en total` : ""}</p>
+    ${limit ? `<p class="warn">⚠ Tu video se está reduciendo: ${LIMIT_TXT[limit] || limit}.</p>` : ""}
+    ${rows ? `<table><thead><tr><th>Persona</th><th>Ping</th><th>Recibes</th><th>Video</th><th>Pérdida</th>${me ? "" : "<th>Ruta</th>"}</tr></thead><tbody>${rows}</tbody></table>` : "<p class='muted'>Todavía no hay nadie más en la llamada.</p>"}
+    <p class="muted">Pérdida mayor a 5 % o ping mayor a 300 ms = mala red de esa persona (o la tuya, si les pasa a todos).</p>`;
+}
+$("s-diag").addEventListener("toggle", () => {
+  clearInterval(diagTimer);
+  if ($("s-diag").open) { drawDiag(); diagTimer = setInterval(drawDiag, 2000); }
+});
+
 $("s-close").onclick = () => $("settings").close();
 $("settings").addEventListener("close", () => {
   meter("settings", null);
   $("s-preview").srcObject = null;
+  clearInterval(diagTimer);
+  $("s-diag").open = false;
   renderEditors();
   if (!session) closeCam(); // cámara de prueba: se apaga al cerrar
 

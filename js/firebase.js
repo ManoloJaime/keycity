@@ -1,12 +1,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig, SITE_NAME, USER_DOMAIN } from "./firebase-config.js?v=20261221l";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
+import { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER } from "./firebase-config.js?v=9f23d6ad";
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export { firebaseConfig, SITE_NAME, USER_DOMAIN };
+export { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER };
 
 // "anal42" -> "anal42@alumnos.keycity.app"; un correo completo se deja igual (profesor)
 export function toEmail(input) {

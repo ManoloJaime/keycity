@@ -17,3 +17,8 @@ export const SITE_NAME = "Key City";
 //    No es un correo real: solo convierte "anal42" en "anal42@alumnos.keycity.app"
 //    porque Firebase pide formato de correo. No lo cambies después de crear cuentas.
 export const USER_DOMAIN = "alumnos.keycity.app";
+
+// 4) Servidor de video para las llamadas (Cloudflare Realtime, a través de tu Worker).
+//    Vacío = cada navegador se conecta directo con los demás (sirve para grupos chicos).
+//    Con la dirección de tu Worker, cada quien manda su video una sola vez y el servidor lo reparte.
+export const CALL_SERVER = "";
