@@ -8,7 +8,7 @@ import {
   getDatabase, ref, set, update, remove, push, onValue, onChildAdded, onChildRemoved, onChildChanged,
   onDisconnect, query, orderByChild, equalTo, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { app } from "./firebase.js?v=20261221c";
+import { app } from "./firebase.js?v=20261221d";
 
 export const rtdb = getDatabase(app);
 
@@ -86,23 +86,55 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     pc.onicecandidate = e => { if (e.candidate) send(uid, { type: "ice", cand: JSON.stringify(e.candidate) }); };
     pc.onconnectionstatechange = () => {
       hooks.onState?.(uid, pc.connectionState);
-      if (pc.connectionState === "connected") limitBitrate(pc);
+      if (pc.connectionState === "connected") applyQuality();
       // Un reintento si la conexión falla (por ejemplo, al cambiar de red)
       if (pc.connectionState === "failed" && me < uid && !p.retried) { p.retried = true; offer(uid, true); }
     };
     return p;
   }
 
-  // Calidad según cuántos hay: con más gente, menos bits por persona
-  function limitBitrate(pc) {
-    const max = peers.size > 3 ? 250000 : 600000;
-    pc.getSenders().filter(s => s.track?.kind === "video").forEach(s => {
-      const prm = s.getParameters();
-      if (!prm.encodings?.length) prm.encodings = [{}];
-      prm.encodings[0].maxBitrate = max;
-      s.setParameters(prm).catch(() => {});
+  // ---------- Calidad según quién ve a quién ----------
+  // Tu cámara se captura en 640×360; aquí se decide qué tanto se reduce para cada persona.
+  //  · Profe → todos: buena calidad.
+  //  · Alumno → profe: calidad media (el profe necesita ver bien a cada alumno).
+  //  · Alumno → compañeros: miniatura, salvo cuando está hablando.
+  //  · Si tu página está oculta (otra pestaña o app), no se manda video.
+  let speaking = false;
+  const tierFor = uid => {
+    const n = peers.size + 1;
+    const toTeacher = !!peers.get(uid)?.info?.teacher;
+    if (teacher) return { scale: 1, fps: 15, br: n <= 4 ? 600000 : n <= 8 ? 400000 : 280000 };
+    if (n <= 3) return { scale: 1, fps: 15, br: 450000 };              // llamada 1 a 1 o de tres
+    if (toTeacher) return { scale: 1.5, fps: 15, br: 300000 };          // 427×240
+    if (speaking) return { scale: 2, fps: 15, br: 220000 };             // 320×180
+    return { scale: 4, fps: 10, br: 80000 };                            // 160×90
+  };
+  function applyQuality() {
+    const hidden = document.visibilityState === "hidden";
+    peers.forEach((p, uid) => {
+      if (p.pc.connectionState !== "connected") return;
+      const t = tierFor(uid);
+      p.pc.getSenders().filter(snd => snd.track?.kind === "video").forEach(snd => {
+        const prm = snd.getParameters();
+        if (!prm.encodings?.length) prm.encodings = [{}];
+        Object.assign(prm.encodings[0], { active: !hidden, maxBitrate: t.br, maxFramerate: t.fps, scaleResolutionDownBy: t.scale });
+        snd.setParameters(prm).catch(() => {});
+      });
     });
   }
+  const onVisibility = () => applyQuality();
+  document.addEventListener("visibilitychange", onVisibility);
+
+  // Audio ligero: Opus con DTX (casi no manda datos mientras estás callado), en mono y a 28 kbps.
+  // Se ajusta la descripción que le mandamos al otro: así su navegador nos envía el audio así.
+  const lightAudio = sdp => {
+    const pt = sdp.match(/a=rtpmap:(\d+) opus\/48000/i)?.[1];
+    if (!pt) return sdp;
+    return sdp.replace(new RegExp(`a=fmtp:${pt} ([^\r\n]*)`), (line, prm) => {
+      const extra = ["usedtx=1", "maxaveragebitrate=28000", "stereo=0"].filter(x => !prm.includes(x.split("=")[0]));
+      return extra.length ? `a=fmtp:${pt} ${prm};${extra.join(";")}` : line;
+    });
+  };
 
   // Quien ofrece crea los canales de audio y video; quien responde usa los que le llegan (attachLocal)
   function addTransceivers(pc) {
@@ -130,7 +162,7 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     addTransceivers(pc);
     const o = await pc.createOffer(restart ? { iceRestart: true } : undefined);
     await pc.setLocalDescription(o);
-    send(uid, { type: "offer", sdp: o.sdp });
+    send(uid, { type: "offer", sdp: lightAudio(o.sdp) });
   }
 
   async function flush(p) {
@@ -150,7 +182,7 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
         await flush(p);
         const a = await p.pc.createAnswer();
         await p.pc.setLocalDescription(a);
-        send(m.from, { type: "answer", sdp: a.sdp });
+        send(m.from, { type: "answer", sdp: lightAudio(a.sdp) });
       } else if (m.type === "answer") {
         await p.pc.setRemoteDescription({ type: "answer", sdp: m.sdp });
         await flush(p);
@@ -170,17 +202,19 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     p.info = s.val() || {};
     hooks.onPeer?.(s.key, p.info);
     if (me < s.key) offer(s.key).catch(e => console.warn(e));
+    applyQuality();
   }));
   offs.push(onChildChanged(peersRef, s => {
     if (s.key === me) return;
     const p = peers.get(s.key);
-    if (p) { p.info = s.val() || {}; hooks.onPeer?.(s.key, p.info); }
+    if (p) { p.info = s.val() || {}; hooks.onPeer?.(s.key, p.info); applyQuality(); }
   }));
   offs.push(onChildRemoved(peersRef, s => {
     if (s.key === me) return;
     peers.get(s.key)?.pc.close();
     peers.delete(s.key);
     hooks.onPeerLeft?.(s.key);
+    applyQuality();
   }));
 
   // La llamada terminó o el profe silenció a todos (solo cuenta si pasa después de entrar)
@@ -196,6 +230,7 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
   function leave() {
     if (left) return;
     left = true;
+    document.removeEventListener("visibilitychange", onVisibility);
     offs.forEach(off => off());
     peers.forEach(p => p.pc.close());
     peers.clear();
@@ -213,6 +248,8 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     },
     muteAll: () => update(ref(rtdb, `calls/${id}`), { muteAll: Date.now() }),
     count: () => peers.size + 1,
+    // Lo llama la página según tu micrófono: al hablar, tus compañeros te ven en mejor calidad
+    setSpeaking(on) { if (on !== speaking) { speaking = on; applyQuality(); } },
     // Cambiar de micrófono o cámara sin salir de la llamada
     replaceTrack(kind, track) {
       if (stream) {
@@ -223,6 +260,7 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
         if (tr.receiver.track?.kind === kind) tr.sender.replaceTrack(track).catch(e => console.warn("replaceTrack", e));
       }));
       update(myPeer, media()).catch(() => {});
+      setTimeout(applyQuality, 300);
     }
   };
 }

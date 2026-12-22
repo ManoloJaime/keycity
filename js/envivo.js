@@ -1,7 +1,7 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221c";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221d";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221c";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221d";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -122,7 +122,7 @@ function meter(key, track, el, tileEl) {
   meters.set(key, { src, an, buf: new Float32Array(an.fftSize), el, tile: tileEl, track });
   if (!meterLoop) meterLoop = requestAnimationFrame(tickMeters);
 }
-let meterLoop = 0;
+let meterLoop = 0, lastSpoke = 0;
 function levelOf(m) {
   m.an.getFloatTimeDomainData(m.buf);
   let sum = 0;
@@ -137,6 +137,11 @@ function tickMeters() {
     if (m.el) m.el.style.width = `${Math.round(lv * 100)}%`;
     if (m.tile) m.tile.classList.toggle("speaking", lv > 0.12);
     if (key === "settings") micStatus(lv, m.track);
+    // Mientras hablas (y unos segundos después), tus compañeros te ven en mejor calidad
+    if (key === uid && session) {
+      if (lv > 0.12 && m.track.enabled) lastSpoke = Date.now();
+      session.setSpeaking(Date.now() - lastSpoke < 2500);
+    }
   }
   meterLoop = requestAnimationFrame(tickMeters);
 }
