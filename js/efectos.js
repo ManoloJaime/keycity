@@ -185,7 +185,7 @@ function roundRect(g, x, y, w, h, r) {
 function drawOverlay(g, W, H, t, o) {
   if (!hasOverlay(o)) return;
   g.save();
-  for (const im of o.images || []) drawImageDeco(g, W, H, im);
+  for (const im of o.images || []) drawImageDeco(g, W, H, im, t);
   if (o.sticker) drawSticker(g, W, H, t, o.sticker, o);
   if (o.text && o.text.trim()) drawBanner(g, W, H, t, o.text.trim().slice(0, 30), o);
   g.restore();
@@ -204,7 +204,8 @@ function bannerBox(W, H, text, o) {
 const stickerSize = (H, o) => H * 0.34 * (o.ss || 1);
 function imageBox(H, im) {
   const h = H * 0.3 * (im.s || 1);
-  const ar = im.img && im.img.naturalHeight ? im.img.naturalWidth / im.img.naturalHeight : 1;
+  const iw = im.img?.naturalWidth || im.img?.width || 0, ih = im.img?.naturalHeight || im.img?.height || 0;
+  const ar = iw && ih ? iw / ih : 1;
   return { w: h * ar, h };
 }
 
@@ -226,12 +227,21 @@ export function overlayBoxes(o, W, H) {
   return out;
 }
 
-function drawImageDeco(g, W, H, im) {
-  if (!im.img || !im.img.complete || !im.img.naturalWidth) return;
+// GIF animado ya separado en cuadros: { frames: [{ bmp, end }], total } (end y total en milisegundos)
+function gifFrame(a, t) {
+  const ms = (t * 1000) % a.total;
+  let lo = 0, hi = a.frames.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (a.frames[mid].end > ms) hi = mid; else lo = mid + 1; }
+  return a.frames[lo].bmp;
+}
+
+function drawImageDeco(g, W, H, im, t) {
+  const src = im.img?.frames ? gifFrame(im.img, t) : im.img;
+  if (!src || (src.complete === false) || !(src.naturalWidth || src.width)) return;
   const { w, h } = imageBox(H, im);
   g.save();
   g.shadowColor = "rgba(0,0,0,.3)"; g.shadowBlur = h * 0.05; g.shadowOffsetY = h * 0.02;
-  g.drawImage(im.img, im.x * W - w / 2, im.y * H - h / 2, w, h);
+  g.drawImage(src, im.x * W - w / 2, im.y * H - h / 2, w, h);
   g.restore();
 }
 
@@ -331,4 +341,33 @@ function drawBalloons(g, s, t) {
     g.beginPath(); g.ellipse(bx, by, 14 * u, 18 * u, 0, 0, Math.PI * 2); g.fillStyle = c; g.fill();
     g.beginPath(); g.ellipse(bx - 5 * u, by - 7 * u, 3 * u, 5 * u, -0.5, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.45)"; g.fill();
   });
+}
+
+// ---------- GIF animados ----------
+// Separa el GIF en cuadros listos para dibujar (máximo 360 px por lado y 200 cuadros).
+// Usa ImageDecoder (Chrome, Edge y Firefox recientes). Si el navegador no lo tiene, regresa null.
+export async function decodeGif(blob) {
+  if (!("ImageDecoder" in window)) return null;
+  const dec = new ImageDecoder({ data: await blob.arrayBuffer(), type: "image/gif" });
+  try {
+    await dec.tracks.ready;
+    await dec.completed;
+    const count = Math.min(dec.tracks.selectedTrack?.frameCount || 1, 200);
+    const frames = [];
+    let end = 0, width = 0, height = 0;
+    for (let i = 0; i < count; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      const k = Math.min(1, 360 / Math.max(image.displayWidth, image.displayHeight));
+      width = Math.max(1, Math.round(image.displayWidth * k));
+      height = Math.max(1, Math.round(image.displayHeight * k));
+      const bmp = await createImageBitmap(image, { resizeWidth: width, resizeHeight: height, resizeQuality: "high" });
+      // Duración en microsegundos; como los navegadores, los cuadros de 10 ms o menos duran 100 ms
+      let ms = (image.duration || 0) / 1000;
+      if (ms <= 10) ms = 100;
+      image.close();
+      end += ms;
+      frames.push({ bmp, end });
+    }
+    return frames.length ? { frames, total: end, width, height } : null;
+  } finally { dec.close(); }
 }

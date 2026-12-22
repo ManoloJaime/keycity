@@ -1,7 +1,7 @@
-import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=20261221h";
+import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=20261221i";
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { watchFocus, fmtDuration } from "./foco.js?v=20261221h";
-import { seededShuffle, gradeAttempt, correctText, isAnswered } from "./grading.js?v=20261221h";
+import { watchFocus, fmtDuration } from "./foco.js?v=20261221i";
+import { seededShuffle, gradeAttempt, correctText, isAnswered } from "./grading.js?v=20261221i";
 
 const { user, profile } = await requireRole("student");
 applySiteName();

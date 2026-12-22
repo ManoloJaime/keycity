@@ -178,3 +178,5 @@ body.in-call .container.wide { max-width: none; }
 }
 .tile.cam-off .deco-edit { display: none; }
 .tile .label, .tile .state { z-index: 2; }
+.deco-thumb.gif::after { content: "GIF"; position: absolute; left: 4px; bottom: 4px; padding: 0 .3em; border-radius: 4px;
+  background: #1f294c; color: #ffc928; font: 800 .62rem system-ui, sans-serif; pointer-events: none; }

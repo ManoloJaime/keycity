@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221h";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221i";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221h";
-import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes } from "./efectos.js?v=20261221h";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221i";
+import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=20261221i";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -119,30 +119,66 @@ function getDeco() {
   if (d.corner && d.sx === undefined) { d.sx = d.corner.endsWith("l") ? 0.14 : 0.86; d.sy = d.corner.startsWith("t") ? 0.23 : 0.77; }
   delete d.pos; delete d.corner;
   d = { ...DECO_DEFAULT, ...d };
-  d.images = (Array.isArray(d.images) ? d.images : []).filter(i => i && i.id && pref("deco-img-" + i.id));
+  d.images = (Array.isArray(d.images) ? d.images : []).filter(i => i && i.id && (i.gif || pref("deco-img-" + i.id)));
   return d;
 }
 let deco = getDeco();
 const saveDeco = () => setPref("deco", JSON.stringify(deco));
-// Imágenes guardadas en este navegador (ya reducidas), listas para dibujarse
-const imgCache = new Map();
-function imgEl(id) {
-  let im = imgCache.get(id);
-  if (!im) {
-    im = new Image();
-    im.onload = () => applyDeco(true);
-    im.src = pref("deco-img-" + id);
-    imgCache.set(id, im);
-  }
-  return im;
+// Imágenes guardadas en este navegador (ya reducidas), listas para dibujarse.
+// Las fotos van en localStorage; los GIF animados (más pesados) en IndexedDB.
+const imgCache = new Map();   // id → Image, GIF separado en cuadros, o null mientras carga
+const thumbUrl = new Map();   // id → dirección para la miniatura
+let gifDb = null;
+function gifStore(mode) {
+  gifDb ??= new Promise((ok, fail) => {
+    const r = indexedDB.open("kc-deco", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("gif");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => fail(r.error);
+  });
+  return gifDb.then(db => db.transaction("gif", mode).objectStore("gif"));
 }
+const idbReq = r => new Promise((ok, fail) => { r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
+const gifPut = async (id, blob) => idbReq((await gifStore("readwrite")).put(blob, id));
+const gifGet = async id => idbReq((await gifStore("readonly")).get(id));
+const gifDel = async id => idbReq((await gifStore("readwrite")).delete(id));
+
+function imgEl(i) {
+  if (imgCache.has(i.id)) return imgCache.get(i.id);
+  imgCache.set(i.id, null);
+  if (!i.gif) {
+    const im = new Image();
+    im.onload = () => { imgCache.set(i.id, im); applyDeco(true); };
+    im.src = pref("deco-img-" + i.id);
+  } else {
+    gifGet(i.id).then(async blob => {
+      if (!blob) throw new Error("GIF no encontrado");
+      if (!thumbUrl.has(i.id)) { thumbUrl.set(i.id, URL.createObjectURL(blob)); drawThumbs(); }
+      let anim = await decodeGif(blob).catch(e => { console.warn(e); return null; });
+      if (!anim) { // navegador sin ImageDecoder: se ve quieto
+        const im = new Image();
+        im.src = thumbUrl.get(i.id);
+        await im.decode();
+        anim = im;
+      }
+      imgCache.set(i.id, anim);
+      applyDeco(true);
+    }).catch(e => {
+      console.warn(e); // se borró del navegador: se quita de la lista
+      deco.images = deco.images.filter(x => x.id !== i.id);
+      saveDeco(); drawThumbs(); applyDeco(true);
+    });
+  }
+  return null;
+}
+const thumbSrc = i => (i.gif ? thumbUrl.get(i.id) || "" : pref("deco-img-" + i.id));
 const overlayOpts = () => {
   if (!isT) return {};
   const d = deco;
   return {
     text: d.textOn ? d.text : "", anim: d.anim, tx: d.tx, ty: d.ty, ts: d.ts,
     sticker: d.sticker, sx: d.sx, sy: d.sy, ss: d.ss,
-    images: d.images.filter(i => i.on).map(i => ({ id: i.id, img: imgEl(i.id), x: i.x, y: i.y, s: i.s }))
+    images: d.images.filter(i => i.on).map(i => ({ id: i.id, img: imgEl(i), x: i.x, y: i.y, s: i.s })).filter(i => i.img)
   };
 };
 const needVideoFx = () => fxOn("video") || hasOverlay(overlayOpts());
@@ -183,6 +219,7 @@ async function outTrack(kind) {
     if (showMsg) fxMsg(kind, "Cargando…");
     const fx = await (kind === "audio" ? noiseFilter(raw) : videoPipeline(raw, { blur: fxOn("video"), overlay: overlayOpts() }));
     cam.fx[kind] = fx;
+    if (kind === "video" && !fx.native) fx.setOverlay(overlayOpts()); // por si una imagen terminó de cargar mientras tanto
     if (showMsg) fxMsg(kind, fx.native ? "✓ Activado (usando el desenfoque de tu equipo)" : "✓ Activado", "ok");
     else fxMsg(kind, "");
     return fx.track;
@@ -361,6 +398,7 @@ async function enter(call) {
         note("🔇 Tu profe silenció a todos. Puedes volver a activar tu micrófono cuando te toque hablar.");
       }
     });
+    renderEditors(); // ya en la llamada: tus decoraciones se pueden arrastrar
   } catch (e) {
     console.error(e);
     finish("No se pudo entrar a la llamada. Revisa las reglas de Realtime Database (callPeers y callSignal).");
@@ -584,12 +622,15 @@ function drawThumbs() {
     el.className = "deco-thumb" + (i.on ? " on" : "");
     el.innerHTML = `<button type="button" class="t-show" title="${i.on ? "Quitar del video" : "Poner en el video"}"><img alt=""></button>
       <button type="button" class="t-del" title="Borrar imagen" aria-label="Borrar imagen">×</button>`;
-    el.querySelector("img").src = pref("deco-img-" + i.id);
+    el.querySelector("img").src = thumbSrc(i);
+    if (i.gif) { el.classList.add("gif"); imgEl(i); }
     el.querySelector(".t-show").onclick = () => { i.on = !i.on; saveDeco(); drawThumbs(); applyDeco(); };
     el.querySelector(".t-del").onclick = () => {
       if (!confirm("¿Borrar esta imagen?")) return;
       deco.images = deco.images.filter(x => x !== i);
-      try { localStorage.removeItem("kc-deco-img-" + i.id); } catch (e) { /* nada */ }
+      if (i.gif) { gifDel(i.id).catch(() => {}); if (thumbUrl.has(i.id)) URL.revokeObjectURL(thumbUrl.get(i.id)); thumbUrl.delete(i.id); }
+      else try { localStorage.removeItem("kc-deco-img-" + i.id); } catch (e) { /* nada */ }
+      imgCache.get(i.id)?.frames?.forEach(f => f.bmp.close());
       imgCache.delete(i.id);
       saveDeco(); drawThumbs(); applyDeco();
     };
@@ -622,11 +663,23 @@ $("d-img-file").onchange = async e => {
     if (deco.images.length >= MAX_IMGS) { msg.textContent = `Puedes guardar hasta ${MAX_IMGS} imágenes. Borra alguna para agregar otra.`; break; }
     if (!f.type.startsWith("image/")) continue;
     try {
-      const data = await shrinkImage(f);
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      localStorage.setItem("kc-deco-img-" + id, data);
       const n = deco.images.length;
-      deco.images.push({ id, on: true, x: 0.5 + (n % 3 - 1) * 0.08, y: 0.5 + (n % 3 - 1) * 0.06, s: 1 });
+      const item = { id, on: true, x: 0.5 + (n % 3 - 1) * 0.08, y: 0.5 + (n % 3 - 1) * 0.06, s: 1 };
+      if (f.type === "image/gif" && "ImageDecoder" in window) {
+        // GIF animado: se guarda tal cual (para que siga moviéndose)
+        if (f.size > 5 * 1024 * 1024) { msg.textContent = "Ese GIF pesa más de 5 MB. Busca uno más ligero."; continue; }
+        const anim = await decodeGif(f);
+        if (!anim) throw new Error("GIF sin cuadros");
+        await gifPut(id, f);
+        item.gif = true;
+        imgCache.set(id, anim);
+        thumbUrl.set(id, URL.createObjectURL(f));
+      } else {
+        if (f.type === "image/gif") msg.textContent = "Este navegador no puede mover los GIF: se verá quieto. Prueba con Chrome o Edge.";
+        localStorage.setItem("kc-deco-img-" + id, await shrinkImage(f));
+      }
+      deco.images.push(item);
     } catch (err) {
       console.warn(err);
       msg.textContent = err?.name === "QuotaExceededError" ? "Ya no hay espacio en este navegador. Borra alguna imagen." : "No se pudo abrir esa imagen.";

@@ -1,4 +1,4 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221h";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221i";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const { user, profile } = await requireRole("student");
