@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221e";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221f";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221e";
-import { noiseFilter, blurFilter } from "./efectos.js?v=20261221e";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221f";
+import { noiseFilter, videoPipeline, hasOverlay } from "./efectos.js?v=20261221f";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -107,6 +107,21 @@ async function getTrack(kind, deviceId) {
 // cam.raw: lo que entrega el equipo · cam.fx: el efecto activo · cam.out: lo que se muestra y se envía
 let cam = null;
 const fxOn = kind => pref(kind === "audio" ? "noise" : "blur") === "1";
+// Decoraciones (solo el profe): texto animado y figura en una esquina
+const DECO_DEFAULT = { textOn: false, text: "¡Bienvenidos!", anim: "bounce", pos: "top", sticker: "", corner: "br" };
+const getDeco = () => { try { return { ...DECO_DEFAULT, ...JSON.parse(pref("deco") || "{}") }; } catch (e) { return { ...DECO_DEFAULT }; } };
+const overlayOpts = () => {
+  if (!isT) return {};
+  const d = getDeco();
+  return { text: d.textOn ? d.text : "", anim: d.anim, pos: d.pos, sticker: d.sticker, corner: d.corner };
+};
+const needVideoFx = () => fxOn("video") || hasOverlay(overlayOpts());
+// Con texto encima, tu imagen ya no se muestra como espejo (si no, verías las letras al revés)
+function updateMirror() {
+  const off = hasOverlay(overlayOpts());
+  tiles.get(uid)?.classList.toggle("no-mirror", off);
+  $("s-preview").classList.toggle("no-mirror", off);
+}
 const FX_HELP = {
   audio: "Quita ruidos como ventilador, teclado o tráfico.",
   video: "La primera vez descarga unos 6 MB. En celulares viejos puede ir lento."
@@ -130,12 +145,15 @@ function closeCam() {
 }
 async function outTrack(kind) {
   const raw = cam.raw[kind];
-  if (!raw || !fxOn(kind)) { fxMsg(kind, ""); return raw; }
+  const need = kind === "audio" ? fxOn("audio") : needVideoFx();
+  if (!raw || !need) { fxMsg(kind, ""); return raw; }
+  const showMsg = kind === "audio" || fxOn("video"); // el mensaje del video es sobre el desenfoque
   try {
-    fxMsg(kind, "Cargando…");
-    const fx = await (kind === "audio" ? noiseFilter(raw) : blurFilter(raw));
+    if (showMsg) fxMsg(kind, "Cargando…");
+    const fx = await (kind === "audio" ? noiseFilter(raw) : videoPipeline(raw, { blur: fxOn("video"), overlay: overlayOpts() }));
     cam.fx[kind] = fx;
-    fxMsg(kind, fx.native ? "✓ Activado (usando el desenfoque de tu equipo)" : "✓ Activado", "ok");
+    if (showMsg) fxMsg(kind, fx.native ? "✓ Activado (usando el desenfoque de tu equipo)" : "✓ Activado", "ok");
+    else fxMsg(kind, "");
     return fx.track;
   } catch (e) {
     console.warn(e);
@@ -158,6 +176,7 @@ async function refreshTrack(kind) {
   if (me && kind === "video") me.querySelector("video").srcObject = cam.out;
   if (me && kind === "audio") meter(uid, cam.out.getAudioTracks()[0], me.querySelector(".lvl i"), me);
   if (session) syncButtons(cam.out);
+  updateMirror();
   if ($("settings").open) showLocal();
 }
 
@@ -267,6 +286,7 @@ async function enter(call) {
 
   const mine = tile(uid, `${myName} (tú)`);
   if (stream.getVideoTracks().length) mine.querySelector("video").srcObject = stream;
+  updateMirror();
   meter(uid, stream?.getAudioTracks()[0], mine.querySelector(".lvl i"), mine);
   setIcons(uid, { mic: !!stream?.getAudioTracks().length, cam: !!stream?.getVideoTracks().length, teacher: isT });
   syncButtons(stream);
@@ -420,6 +440,13 @@ async function openSettings() {
   if (!cam) await openCam(); // en la sala de espera: cámara y micrófono de prueba
   $("s-noise").checked = fxOn("audio");
   $("s-blur").checked = fxOn("video");
+  $("s-deco").hidden = !isT;
+  if (isT) {
+    const d = getDeco();
+    $("d-text-on").checked = d.textOn; $("d-text").value = d.text; $("d-anim").value = d.anim; $("d-pos").value = d.pos;
+    $("d-sticker").value = d.sticker; $("d-corner").value = d.corner;
+  }
+  updateMirror();
   if (!cam.fx.audio) fxMsg("audio", fxOn("audio") ? "No se pudo activar en este equipo o navegador." : "", fxOn("audio") ? "warn" : "");
   if (!cam.fx.video) fxMsg("video", fxOn("video") ? "No se pudo activar en este equipo o navegador." : "", fxOn("video") ? "warn" : "");
   await fillDevices();
@@ -453,6 +480,22 @@ for (const [id, kind, key] of [["s-noise", "audio", "noise"], ["s-blur", "video"
     e.target.disabled = false;
   };
 }
+// Decoraciones: los cambios se ven al instante; solo se rearma el video si hace falta
+let decoTimer = 0;
+async function decoChanged() {
+  setPref("deco", JSON.stringify({
+    textOn: $("d-text-on").checked, text: $("d-text").value.slice(0, 30) || DECO_DEFAULT.text,
+    anim: $("d-anim").value, pos: $("d-pos").value, sticker: $("d-sticker").value, corner: $("d-corner").value
+  }));
+  updateMirror();
+  if (!cam?.raw.video) return;
+  const fx = cam.fx.video;
+  if (fx && !fx.native && needVideoFx() && fx.blur === fxOn("video")) fx.setOverlay(overlayOpts());
+  else await refreshTrack("video");
+}
+["d-text-on", "d-anim", "d-pos", "d-sticker", "d-corner"].forEach(id => ($(id).onchange = decoChanged));
+$("d-text").oninput = () => { clearTimeout(decoTimer); decoTimer = setTimeout(decoChanged, 250); };
+
 $("s-mic").onchange = e => changeDevice("audio", e.target.value);
 $("s-cam").onchange = e => changeDevice("video", e.target.value);
 $("s-spk").onchange = e => {

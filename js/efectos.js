@@ -28,7 +28,8 @@ export async function noiseFilter(rawTrack) {
   };
 }
 
-// ---------- Fondo desenfocado ----------
+// ---------- Video: fondo desenfocado y decoraciones ----------
+// Todo se dibuja en un lienzo (canvas) y de ahí sale el video que se envía, así que los demás ven lo mismo que tú.
 let ssScript = null;
 const loadScript = src => new Promise((ok, fail) => {
   const s = document.createElement("script");
@@ -38,22 +39,44 @@ const loadScript = src => new Promise((ok, fail) => {
   s.onerror = () => fail(new Error("No se pudo descargar " + src));
   document.head.append(s);
 });
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 
-export async function blurFilter(rawTrack) {
-  // 1) Desenfoque propio del equipo, si lo tiene
-  const caps = rawTrack.getCapabilities?.() || {};
-  if (Array.isArray(caps.backgroundBlur) && caps.backgroundBlur.includes(true)) {
-    try {
-      await rawTrack.applyConstraints({ advanced: [{ backgroundBlur: true }] });
-      return { track: rawTrack, native: true, stop() { rawTrack.applyConstraints({ advanced: [{ backgroundBlur: false }] }).catch(() => {}); } };
-    } catch (e) { /* se usa MediaPipe */ }
+// ¿El navegador sabe desenfocar en el lienzo? (Chrome, Edge y Firefox sí; Safari no siempre)
+const CAN_FILTER = (() => {
+  const g = canvas(1, 1).getContext("2d");
+  if (!("filter" in g)) return false;
+  g.filter = "blur(2px)";
+  return g.filter === "blur(2px)";
+})();
+const IS_PHONE = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
+
+// Desenfoque por pasos para navegadores sin filtro: achicar y agrandar de a poco deja un difuminado suave
+function stepBlur(src, W, H, levels, pool) {
+  let cur = src, w = W, h = H;
+  for (let i = 0; i < levels; i++) {
+    w = Math.max(2, w >> 1); h = Math.max(2, h >> 1);
+    const c = pool[i] ??= canvas(w, h);
+    const g = c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(cur, 0, 0, w, h);
+    cur = c;
   }
+  return cur; // se agranda al dibujarlo con suavizado
+}
 
-  // 2) MediaPipe: separa a la persona y desenfoca lo demás
-  ssScript ??= loadScript(SS + "selfie_segmentation.js");
-  await ssScript;
-  const seg = new window.SelfieSegmentation({ locateFile: f => SS + f });
-  seg.setOptions({ modelSelection: 1 }); // modelo horizontal: más rápido para video
+// opts: { blur: true/false, overlay: { text, anim, pos, sticker, corner } }
+export async function videoPipeline(rawTrack, opts = {}) {
+  let overlay = opts.overlay || {};
+  let native = false;
+
+  // Desenfoque propio del equipo (algunas computadoras con Windows o ChromeOS): no gasta nada
+  if (opts.blur) {
+    const caps = rawTrack.getCapabilities?.() || {};
+    if (Array.isArray(caps.backgroundBlur) && caps.backgroundBlur.includes(true)) {
+      try { await rawTrack.applyConstraints({ advanced: [{ backgroundBlur: true }] }); native = true; } catch (e) { /* MediaPipe */ }
+    }
+  }
+  const useSeg = opts.blur && !native;
 
   const { width: W = 640, height: H = 360 } = rawTrack.getSettings();
   const video = document.createElement("video");
@@ -62,46 +85,210 @@ export async function blurFilter(rawTrack) {
   video.srcObject = new MediaStream([rawTrack]);
   await video.play().catch(() => {});
 
-  const out = document.createElement("canvas");
-  out.width = W; out.height = H;
-  const ctx = out.getContext("2d");
-  // El desenfoque se hace achicando la imagen y volviéndola a agrandar: es barato y funciona en todos los navegadores
-  const small = document.createElement("canvas");
-  small.width = 40; small.height = Math.max(1, Math.round(40 * H / W));
-  const sctx = small.getContext("2d");
-  sctx.imageSmoothingQuality = "high";
+  const out = canvas(W, H), ctx = out.getContext("2d");
+  const hw = Math.round(W / 2), hh = Math.round(H / 2);
+  const bg = canvas(hw, hh), bgx = bg.getContext("2d");           // fondo borroso (a media resolución)
+  let maskA = canvas(hw, hh), maskB = canvas(hw, hh);               // silueta suavizada en el tiempo
+  const soft = canvas(hw, hh), softx = soft.getContext("2d");        // silueta con bordes difuminados
+  const pool = [], poolMask = [];
 
-  seg.onResults(r => {
-    sctx.drawImage(r.image, 0, 0, small.width, small.height);
+  function compose(frame, mask) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.globalCompositeOperation = "copy";
-    ctx.drawImage(r.segmentationMask, 0, 0, W, H);        // la silueta de la persona
-    ctx.globalCompositeOperation = "source-in";
-    ctx.drawImage(r.image, 0, 0, W, H);                    // la persona, nítida
-    ctx.globalCompositeOperation = "destination-over";
-    ctx.drawImage(small, 0, 0, W, H);                      // detrás, el fondo borroso
+    if (mask) {
+      // 1) Silueta: mezcla 60 % la nueva y 40 % la anterior para que el contorno no tiemble
+      const mx = maskB.getContext("2d");
+      mx.globalCompositeOperation = "copy"; mx.globalAlpha = 0.4; mx.drawImage(maskA, 0, 0);
+      mx.globalCompositeOperation = "lighter"; mx.globalAlpha = 0.6; mx.drawImage(mask, 0, 0, hw, hh);
+      mx.globalAlpha = 1;
+      [maskA, maskB] = [maskB, maskA];
+      // 2) Bordes suaves
+      softx.globalCompositeOperation = "copy";
+      if (CAN_FILTER) { softx.filter = "blur(3px)"; softx.drawImage(maskA, 0, 0); softx.filter = "none"; }
+      else softx.drawImage(stepBlur(maskA, hw, hh, 1, poolMask), 0, 0, hw, hh);
+      // 3) Fondo borroso
+      if (CAN_FILTER) { bgx.filter = "blur(10px)"; bgx.drawImage(frame, -12, -12, hw + 24, hh + 24); bgx.filter = "none"; }
+      else bgx.drawImage(stepBlur(frame, W, H, 4, pool), 0, 0, hw, hh);
+      // 4) Persona nítida encima del fondo borroso
+      ctx.globalCompositeOperation = "copy";
+      ctx.drawImage(soft, 0, 0, W, H);
+      ctx.globalCompositeOperation = "source-in";
+      ctx.drawImage(frame, 0, 0, W, H);
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.drawImage(bg, 0, 0, W, H);
+    } else {
+      ctx.globalCompositeOperation = "copy";
+      ctx.drawImage(frame, 0, 0, W, H);
+    }
     ctx.restore();
-  });
-  await seg.initialize();
+    drawOverlay(ctx, W, H, performance.now() / 1000, overlay);
+  }
 
-  let stopped = false, busy = false;
-  const next = () => (video.requestVideoFrameCallback ? video.requestVideoFrameCallback(frame) : setTimeout(frame, 66));
-  async function frame() {
-    if (stopped) return;
-    if (!busy && video.readyState >= 2) {
-      busy = true;
-      try { await seg.send({ image: video }); } catch (e) { /* cuadro perdido */ }
-      busy = false;
+  let seg = null;
+  if (useSeg) {
+    ssScript ??= loadScript(SS + "selfie_segmentation.js");
+    await ssScript;
+    seg = new window.SelfieSegmentation({ locateFile: f => SS + f });
+    // En computadora, el modelo preciso; en celular, el rápido
+    seg.setOptions({ modelSelection: IS_PHONE ? 1 : 0 });
+    seg.onResults(r => compose(r.image, r.segmentationMask));
+    await seg.initialize();
+  }
+
+  // Con desenfoque: un cuadro por cada cuadro de la cámara. Sin desenfoque: 15 por segundo (para animar las decoraciones).
+  let stopped = false, busy = false, anim = 0;
+  if (seg) {
+    const next = () => (video.requestVideoFrameCallback ? video.requestVideoFrameCallback(frame) : setTimeout(frame, 66));
+    async function frame() {
+      if (stopped) return;
+      if (!busy && video.readyState >= 2) {
+        busy = true;
+        try { await seg.send({ image: video }); } catch (e) { /* cuadro perdido */ }
+        busy = false;
+      }
+      next();
     }
     next();
+  } else {
+    anim = setInterval(() => { if (video.readyState >= 2) compose(video, null); }, 66);
   }
-  next();
 
   const track = out.captureStream(15).getVideoTracks()[0];
   return {
     track,
-    stop() { stopped = true; track.stop(); video.srcObject = null; seg.close().catch(() => {}); }
+    native,
+    blur: !!opts.blur,
+    setOverlay(o) { overlay = o || {}; },
+    stop() {
+      stopped = true;
+      clearInterval(anim);
+      track.stop();
+      video.srcObject = null;
+      seg?.close().catch(() => {});
+      if (native) rawTrack.applyConstraints({ advanced: [{ backgroundBlur: false }] }).catch(() => {});
+    }
   };
+}
+
+// ---------- Decoraciones (dibujadas con código: texto animado y figuras propias) ----------
+export const hasOverlay = o => !!(o && ((o.text && o.text.trim()) || o.sticker));
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+function drawOverlay(g, W, H, t, o) {
+  if (!hasOverlay(o)) return;
+  g.save();
+  if (o.sticker) drawSticker(g, W, H, t, o.sticker, o.corner || "br");
+  if (o.text && o.text.trim()) drawBanner(g, W, H, t, o.text.trim().slice(0, 30), o.anim || "bounce", o.pos || "top");
+  g.restore();
+}
+
+function drawBanner(g, W, H, t, text, anim, pos) {
+  const size = Math.round(H * 0.095);
+  g.font = `800 ${size}px "Baloo 2", "Nunito", system-ui, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const tw = g.measureText(text).width;
+  const bw = tw + size * 1.2, bh = size * 1.45;
+  let cx = W / 2, cy = pos === "bottom" ? H - bh * 0.85 : bh * 0.85;
+  let scale = 1;
+  if (anim === "bounce") { cy += Math.sin(t * 4) * H * 0.012; scale = 1 + Math.sin(t * 4) * 0.03; }
+  if (anim === "slide") { const span = W + bw; cx = W + bw / 2 - ((t * W * 0.22) % span); }
+  g.save();
+  g.translate(cx, cy);
+  g.scale(scale, scale);
+  g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = size * 0.4; g.shadowOffsetY = size * 0.08;
+  roundRect(g, -bw / 2, -bh / 2, bw, bh, bh / 2);
+  g.fillStyle = "rgba(31, 41, 76, .82)";
+  g.fill();
+  g.shadowColor = "transparent";
+  if (anim === "glow") {
+    const x = ((t * 0.6) % 1.6 - 0.3) * bw - bw / 2;
+    const grad = g.createLinearGradient(x - bw * 0.3, 0, x + bw * 0.3, 0);
+    grad.addColorStop(0, "#ffc928"); grad.addColorStop(0.5, "#ffffff"); grad.addColorStop(1, "#ffc928");
+    g.fillStyle = grad;
+  } else g.fillStyle = "#ffc928";
+  g.fillText(text, 0, size * 0.04);
+  g.restore();
+}
+
+function cornerPos(W, H, s, corner) {
+  const m = s * 0.15;
+  return { x: corner.endsWith("l") ? m + s / 2 : W - m - s / 2, y: corner.startsWith("t") ? m + s / 2 : H - m - s / 2 };
+}
+
+function drawSticker(g, W, H, t, kind, corner) {
+  const s = H * 0.34;
+  const { x, y } = cornerPos(W, H, s, corner);
+  g.save();
+  g.translate(x, y);
+  if (kind === "bear") drawBear(g, s, t);
+  if (kind === "stars") drawStars(g, s, t);
+  if (kind === "balloons") drawBalloons(g, s, t);
+  g.restore();
+}
+
+function circle(g, x, y, r, fill) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); }
+
+// Osito original: se balancea y saluda con una patita
+function drawBear(g, s, t) {
+  const u = s / 100, brown = "#a8693a", light = "#e7b98a", dark = "#3b2416";
+  g.rotate(Math.sin(t * 2) * 0.05);
+  g.translate(0, 6 * u);
+  // cuerpo
+  g.beginPath(); g.ellipse(0, 24 * u, 26 * u, 24 * u, 0, 0, Math.PI * 2); g.fillStyle = brown; g.fill();
+  g.beginPath(); g.ellipse(0, 28 * u, 15 * u, 14 * u, 0, 0, Math.PI * 2); g.fillStyle = light; g.fill();
+  // patita que saluda
+  g.save(); g.translate(22 * u, 10 * u); g.rotate(-0.9 + Math.sin(t * 6) * 0.45);
+  g.beginPath(); g.ellipse(0, -14 * u, 8 * u, 15 * u, 0, 0, Math.PI * 2); g.fillStyle = brown; g.fill(); g.restore();
+  // patita quieta
+  g.beginPath(); g.ellipse(-24 * u, 22 * u, 8 * u, 13 * u, 0.4, 0, Math.PI * 2); g.fillStyle = brown; g.fill();
+  // cabeza
+  circle(g, -19 * u, -40 * u, 10 * u, brown); circle(g, 19 * u, -40 * u, 10 * u, brown);
+  circle(g, -19 * u, -40 * u, 5 * u, light); circle(g, 19 * u, -40 * u, 5 * u, light);
+  circle(g, 0, -22 * u, 26 * u, brown);
+  g.beginPath(); g.ellipse(0, -14 * u, 12 * u, 9 * u, 0, 0, Math.PI * 2); g.fillStyle = light; g.fill();
+  // ojos que parpadean
+  const blink = (t % 3.2) < 0.12;
+  if (blink) { g.fillStyle = dark; g.fillRect(-12 * u, -27 * u, 7 * u, 1.6 * u); g.fillRect(5 * u, -27 * u, 7 * u, 1.6 * u); }
+  else { circle(g, -8.5 * u, -27 * u, 3.4 * u, dark); circle(g, 8.5 * u, -27 * u, 3.4 * u, dark); circle(g, -7.5 * u, -28 * u, 1.1 * u, "#fff"); circle(g, 9.5 * u, -28 * u, 1.1 * u, "#fff"); }
+  // nariz y sonrisa
+  g.beginPath(); g.ellipse(0, -17 * u, 4 * u, 3 * u, 0, 0, Math.PI * 2); g.fillStyle = dark; g.fill();
+  g.beginPath(); g.arc(0, -13 * u, 5 * u, 0.15 * Math.PI, 0.85 * Math.PI); g.strokeStyle = dark; g.lineWidth = 1.8 * u; g.lineCap = "round"; g.stroke();
+  // cachetes
+  circle(g, -15 * u, -15 * u, 3.5 * u, "rgba(240,120,120,.55)"); circle(g, 15 * u, -15 * u, 3.5 * u, "rgba(240,120,120,.55)");
+}
+
+function star(g, r, fill) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+    g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  g.closePath(); g.fillStyle = fill; g.fill();
+}
+function drawStars(g, s, t) {
+  const u = s / 100;
+  [[-18, 8, 26, 0], [22, -20, 18, 1.3], [24, 28, 13, 2.4]].forEach(([x, y, r, ph]) => {
+    const k = 0.8 + 0.25 * Math.sin(t * 3 + ph);
+    g.save(); g.translate(x * u, y * u); g.rotate(Math.sin(t + ph) * 0.2); g.scale(k, k);
+    g.shadowColor = "rgba(255,201,40,.8)"; g.shadowBlur = 12 * u;
+    star(g, r * u, "#ffc928"); g.restore();
+  });
+}
+function drawBalloons(g, s, t) {
+  const u = s / 100;
+  [[-22, -6, "#ff5f7a", 0], [0, -22, "#4fb3ff", 1.1], [22, -4, "#8bd35b", 2.2]].forEach(([x, y, c, ph]) => {
+    const dy = Math.sin(t * 1.6 + ph) * 4 * u, dx = Math.sin(t * 1.1 + ph) * 2 * u;
+    const bx = x * u + dx, by = y * u + dy;
+    g.beginPath(); g.moveTo(bx, by + 20 * u);
+    g.quadraticCurveTo(bx + 6 * u, by + 34 * u, 0, 48 * u); g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.4 * u; g.stroke();
+    g.beginPath(); g.ellipse(bx, by, 14 * u, 18 * u, 0, 0, Math.PI * 2); g.fillStyle = c; g.fill();
+    g.beginPath(); g.ellipse(bx - 5 * u, by - 7 * u, 3 * u, 5 * u, -0.5, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.45)"; g.fill();
+  });
 }

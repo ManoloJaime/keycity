@@ -1,10 +1,10 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221e";
-import { fmtDuration } from "./foco.js?v=20261221e";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221f";
+import { fmtDuration } from "./foco.js?v=20261221f";
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, query, where, writeBatch, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=20261221e";
+import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=20261221f";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();

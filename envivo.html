@@ -6,8 +6,8 @@
   <title>Key City · En vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261221e">
-  <link rel="stylesheet" href="css/envivo.css?v=20261221e">
+  <link rel="stylesheet" href="css/style.css?v=20261221f">
+  <link rel="stylesheet" href="css/envivo.css?v=20261221f">
 </head>
 <body>
   <header class="topbar">
@@ -83,6 +83,21 @@
     <label class="check"><input type="checkbox" id="s-blur"> 🌫️ Desenfocar mi fondo</label>
     <p id="s-blur-msg" class="s-msg muted">La primera vez descarga unos 6 MB. En celulares viejos puede ir lento.</p>
 
+    <fieldset id="s-deco" class="deco" hidden>
+      <legend>✨ Decoraciones en mi video</legend>
+      <label class="check"><input type="checkbox" id="d-text-on"> Texto animado</label>
+      <div class="deco-row">
+        <input id="d-text" maxlength="30" value="¡Bienvenidos!" aria-label="Texto">
+        <select id="d-anim" aria-label="Animación"><option value="bounce">Rebote</option><option value="slide">Deslizar</option><option value="glow">Brillo</option></select>
+        <select id="d-pos" aria-label="Posición"><option value="top">Arriba</option><option value="bottom">Abajo</option></select>
+      </div>
+      <div class="deco-row">
+        <label>Figura <select id="d-sticker"><option value="">Ninguna</option><option value="bear">🧸 Osito que saluda</option><option value="stars">⭐ Estrellas</option><option value="balloons">🎈 Globos</option></select></label>
+        <label>Esquina <select id="d-corner"><option value="br">Abajo derecha</option><option value="bl">Abajo izquierda</option><option value="tr">Arriba derecha</option><option value="tl">Arriba izquierda</option></select></label>
+      </div>
+      <p class="s-msg muted">Tus alumnos ven tu video con las decoraciones, igual que en la vista previa.</p>
+    </fieldset>
+
     <label id="s-spk-row">🔊 Bocina o audífonos <select id="s-spk"></select></label>
     <button id="s-test" class="btn">🔊 Probar sonido</button>
     <p id="s-spk-msg" class="s-msg muted"></p>
@@ -100,6 +115,6 @@
     <div class="actions center"><button id="s-close" class="btn btn-primary">Listo</button></div>
   </dialog>
 
-  <script type="module" src="js/envivo.js?v=20261221e"></script>
+  <script type="module" src="js/envivo.js?v=20261221f"></script>
 </body>
 </html>
