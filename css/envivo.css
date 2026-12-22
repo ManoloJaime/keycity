@@ -18,7 +18,7 @@ body.in-call .container.wide { max-width: none; }
 .room-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; flex-wrap: wrap; }
 .room-head h2 { margin: 0 0 .4em; color: #fff; font-size: 1.15rem; }
 #room .muted { color: #aab0bf; }
-#room .notice { margin: .2em 0 .7em; }
+#room .notice { margin: .2em 0 .7em; color: #14161c; }
 .sound-btn { display: block; width: 100%; margin: 0 0 .7em; padding: .8em 1em; border: 0; border-radius: 10px;
   background: var(--taxi, #ffc928); color: #14161c; font: 800 1.05rem "Nunito", sans-serif; cursor: pointer;
   animation: pulse 1.2s ease-in-out infinite; }
@@ -46,7 +46,7 @@ body.in-call .container.wide { max-width: none; }
 .fx-toggle[hidden] { display: none; }
 
 /* Escenario: el profe en grande, con Ajustes arriba a la derecha y los controles abajo */
-.stage { position: relative; background: #0d0f14; border-radius: 12px; overflow: hidden; min-width: 0; display: grid; }
+.stage { container-type: inline-size; position: relative; background: #0d0f14; border-radius: 12px; overflow: hidden; min-width: 0; display: grid; }
 .stage > .tile { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
 .stage > .tile video { object-fit: contain; background: #0d0f14; }
 .stage > .tile.teacher { outline: none; }
@@ -65,6 +65,8 @@ body.in-call .container.wide { max-width: none; }
 .ctl:disabled { opacity: .45; cursor: not-allowed; }
 .ctl.danger { background: #c62828; }
 #b-muteall { background: #5b6275; }
+#b-share { background: #2f6fd6; }
+#b-share.sharing { background: #e0a100; color: #14161c; }
 #b-full { background: #3a4050; font-size: 1.05rem; padding: .45em .8em; }
 #b-full.on { background: #2f6fd6; }
 
@@ -192,3 +194,10 @@ body.fake-fs-on { overflow: hidden; }
 @media (max-width: 900px) {
   #room:fullscreen .room-grid, #room.fake-fs .room-grid { flex: none; }
 }
+
+/* Si la barra de controles no cabe, solo íconos */
+@container (max-width: 820px) { .controls .ctl span { display: none; } .controls .ctl { padding: .5em .8em; font-size: 1.05rem; } }
+.share-badge { position: absolute; z-index: 3; bottom: 5em; left: 50%; transform: translateX(-50%); padding: .3em .9em; border-radius: 999px;
+  background: #e0a100; color: #14161c; font: 800 .85rem "Nunito", sans-serif; white-space: nowrap; pointer-events: none; }
+.share-badge[hidden] { display: none; }
+@container (max-width: 560px) { .share-badge { font-size: .75rem; } }

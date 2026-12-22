@@ -8,7 +8,7 @@ import {
   getDatabase, ref, set, update, remove, push, onValue, onChildAdded, onChildRemoved, onChildChanged,
   onDisconnect, query, orderByChild, equalTo, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { app } from "./firebase.js?v=20261221j";
+import { app } from "./firebase.js?v=20261221l";
 
 export const rtdb = getDatabase(app);
 
@@ -65,9 +65,11 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     await onDisconnect(ref(rtdb, `callPeers/${id}`)).remove();
     await onDisconnect(ref(rtdb, `callSignal/${id}`)).remove();
   }
+  // micFlag: al compartir pantalla con sonido, lo que se envía es una mezcla; el micrófono real se indica aparte
+  let micFlag = null;
   const media = () => ({
     cam: !!stream?.getVideoTracks()[0]?.enabled,
-    mic: !!stream?.getAudioTracks()[0]?.enabled
+    mic: micFlag ?? !!stream?.getAudioTracks()[0]?.enabled
   });
   await set(myPeer, { name, teacher: !!teacher, ...media(), at: serverTimestamp() });
 
@@ -99,9 +101,11 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
   //  · Alumno → profe: calidad media (el profe necesita ver bien a cada alumno).
   //  · Alumno → compañeros: miniatura, salvo cuando está hablando.
   //  · Si tu página está oculta (otra pestaña o app), no se manda video.
-  let speaking = false;
+  let speaking = false, sharing = false;
   const tierFor = uid => {
     const n = peers.size + 1;
+    // Pantalla compartida: resolución completa (para leer texto), pocos cuadros por segundo
+    if (sharing) return { scale: 1, fps: 10, br: n <= 4 ? 1200000 : n <= 8 ? 800000 : 550000 };
     const toTeacher = !!peers.get(uid)?.info?.teacher;
     if (teacher) return { scale: 1, fps: 15, br: n <= 4 ? 600000 : n <= 8 ? 400000 : 280000 };
     if (n <= 3) return { scale: 1, fps: 15, br: 450000 };              // llamada 1 a 1 o de tres
@@ -117,7 +121,9 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
       p.pc.getSenders().filter(snd => snd.track?.kind === "video").forEach(snd => {
         const prm = snd.getParameters();
         if (!prm.encodings?.length) prm.encodings = [{}];
-        Object.assign(prm.encodings[0], { active: !hidden, maxBitrate: t.br, maxFramerate: t.fps, scaleResolutionDownBy: t.scale });
+        // Al compartir pantalla sigues enviando aunque cambies de pestaña o de programa
+        Object.assign(prm.encodings[0], { active: sharing || !hidden, maxBitrate: t.br, maxFramerate: t.fps, scaleResolutionDownBy: t.scale });
+        prm.degradationPreference = sharing ? "maintain-resolution" : "balanced";
         snd.setParameters(prm).catch(() => {});
       });
     });
@@ -250,6 +256,9 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     count: () => peers.size + 1,
     // Lo llama la página según tu micrófono: al hablar, tus compañeros te ven en mejor calidad
     setSpeaking(on) { if (on !== speaking) { speaking = on; applyQuality(); } },
+    // Compartir pantalla: cambia la calidad del video que envías
+    setSharing(on) { sharing = !!on; applyQuality(); },
+    setMicFlag(on) { micFlag = on; update(myPeer, media()).catch(() => {}); },
     // Cambiar de micrófono o cámara sin salir de la llamada
     // stop: false cuando la pista vieja sigue en uso (p. ej. la cámara original debajo de un efecto)
     replaceTrack(kind, track, { stop = true } = {}) {

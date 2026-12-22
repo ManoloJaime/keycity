@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221j";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221l";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221j";
-import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=20261221j";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221l";
+import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=20261221l";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -106,6 +106,7 @@ async function getTrack(kind, deviceId) {
 // ---------- Cámara y micrófono, con efectos ----------
 // cam.raw: lo que entrega el equipo · cam.fx: el efecto activo · cam.out: lo que se muestra y se envía
 let cam = null;
+let share = null; // pantalla compartida: { disp, sv, prev: { video, audio }, mix, rewireMic }
 const fxOn = kind => pref(kind === "audio" ? "noise" : "blur") === "1";
 // Decoraciones (solo el profe): texto animado, figura e imágenes propias, cada una con posición y tamaño
 const DECO_DEFAULT = { textOn: false, text: "¡Bienvenidos!", anim: "bounce", tx: 0.5, ty: 0.12, ts: 1,
@@ -185,7 +186,7 @@ const needVideoFx = () => fxOn("video") || hasOverlay(overlayOpts());
 // Con texto encima, tu imagen ya no se muestra como espejo (si no, verías las letras al revés)
 function updateMirror() {
   const off = hasOverlay(overlayOpts());
-  tiles.get(uid)?.classList.toggle("no-mirror", off);
+  tiles.get(uid)?.classList.toggle("no-mirror", off || !!share); // la pantalla compartida nunca va en espejo
   $("s-preview").classList.toggle("no-mirror", off);
   if (typeof resizeObs !== "undefined") renderEditors();
 }
@@ -231,17 +232,20 @@ async function outTrack(kind) {
 }
 // Rehace la pista al cambiar de dispositivo o al activar/desactivar un efecto, sin salir de la llamada
 async function refreshTrack(kind) {
-  const old = cam.out.getTracks().find(t => t.kind === kind);
+  // Mientras compartes pantalla, la cámara (y el micrófono, si se mezcla con el sonido) no se envían: se guardan para después
+  const managed = () => !!share && (kind === "video" || !!share.mix);
+  const old = managed() ? share.prev[kind] : cam.out.getTracks().find(t => t.kind === kind);
   const oldFx = cam.fx[kind];
   cam.fx[kind] = null;
   const t = await outTrack(kind);
   if (!cam) { t?.stop(); return; }
   if (old && t) t.enabled = old.enabled; // respeta si lo tenías apagado
-  if (session) session.replaceTrack(kind, t, { stop: false });
+  if (managed()) { share.prev[kind] = t; if (kind === "audio") share.rewireMic(t); }
+  else if (session) session.replaceTrack(kind, t, { stop: false });
   else { if (old) cam.out.removeTrack(old); if (t) cam.out.addTrack(t); }
   if (oldFx && (oldFx.native || oldFx.track !== t)) oldFx.stop();
   const me = tiles.get(uid);
-  if (me && kind === "video") me.querySelector("video").srcObject = cam.out;
+  if (me && kind === "video" && !share) me.querySelector("video").srcObject = cam.out;
   if (me && kind === "audio") meter(uid, cam.out.getAudioTracks()[0], me.querySelector(".lvl i"), me);
   if (session) syncButtons(cam.out);
   updateMirror();
@@ -407,6 +411,8 @@ async function enter(call) {
 
   $("b-settings").onclick = () => openSettings();
   $("b-mic").onclick = () => toggle("audio");
+  $("b-share").hidden = !isT || !navigator.mediaDevices?.getDisplayMedia;
+  $("b-share").onclick = () => (share ? stopShare() : startShare());
   $("b-cam").onclick = () => toggle("video");
   $("b-muteall").onclick = () => { session.muteAll().catch(console.error); note("🔇 Silenciaste a todos los alumnos."); };
   $("b-leave").onclick = async () => {
@@ -421,6 +427,15 @@ async function enter(call) {
 
   function toggle(kind) {
     const stream = localStream;
+    // Con sonido de la pantalla: el botón apaga solo tu micrófono, no el sonido que compartes
+    if (kind === "audio" && share?.mix) {
+      const mic = share.prev.audio;
+      if (!mic) return note("No hay micrófono disponible.");
+      mic.enabled = !mic.enabled;
+      session.setMicFlag(mic.enabled);
+      syncButtons(stream);
+      return setIcons(uid, { mic: mic.enabled, cam: true, teacher: isT });
+    }
     const track = stream?.getTracks().find(t => t.kind === kind);
     if (!track) return note(kind === "audio" ? "No hay micrófono disponible." : "No hay cámara disponible.");
     session.setMedia(kind, !track.enabled);
@@ -441,13 +456,94 @@ $("b-sound").onclick = () => {
 };
 
 function syncButtons(stream) {
-  const a = stream?.getAudioTracks()[0], v = stream?.getVideoTracks()[0];
+  const a = share?.mix ? share.prev.audio : stream?.getAudioTracks()[0];
+  const v = share ? share.prev.video : stream?.getVideoTracks()[0];
   for (const [id, t] of [["b-mic", a], ["b-cam", v]]) {
     const on = !!t?.enabled;
     $(id).classList.toggle("on", on);
     $(id).setAttribute("aria-pressed", String(on));
-    $(id).disabled = !t;
+    $(id).disabled = !t || (id === "b-cam" && !!share); // al compartir, la cámara espera
   }
+  const sb = $("b-share");
+  sb.classList.toggle("sharing", !!share);
+  sb.setAttribute("aria-pressed", String(!!share));
+  sb.innerHTML = share ? "🖥️ <span>Dejar de compartir</span>" : "🖥️ <span>Compartir</span>";
+  sb.title = share ? "Dejar de compartir tu pantalla" : "Compartir tu pantalla";
+}
+
+// ---------- Compartir pantalla (solo el profe) ----------
+// Mientras compartes, tus alumnos ven tu pantalla en lugar de tu cámara. Si eliges compartir el sonido
+// (de una pestaña o de todo el equipo), se mezcla con tu micrófono.
+async function startShare() {
+  if (!session || share) return;
+  if (!cam?.raw.video) return note("Para compartir tu pantalla, entra a la llamada con la cámara permitida (se usa el mismo canal de video).");
+  let disp;
+  try {
+    disp = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 10, max: 15 }, width: { max: 1920 }, height: { max: 1080 } },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      systemAudio: "include", selfBrowserSurface: "exclude", surfaceSwitching: "include"
+    });
+  } catch (e) {
+    if (e.name !== "NotAllowedError" && e.name !== "AbortError") { console.warn(e); note("No se pudo compartir la pantalla en este navegador."); }
+    return;
+  }
+  if (!session) { disp.getTracks().forEach(t => t.stop()); return; }
+  const sv = disp.getVideoTracks()[0];
+  if ("contentHint" in sv) sv.contentHint = "detail"; // texto nítido
+  const sa = disp.getAudioTracks()[0] || null;
+  share = { disp, sv, prev: { video: cam.out.getVideoTracks()[0] || null, audio: null }, mix: null, rewireMic() {} };
+  sv.addEventListener("ended", stopShare); // "Dejar de compartir" en la barra del navegador
+  session.setSharing(true);
+  session.replaceTrack("video", sv, { stop: false });
+
+  if (sa) {
+    const ctx = ensureAudioCtx();
+    const dest = ctx.createMediaStreamDestination();
+    const scr = ctx.createMediaStreamSource(new MediaStream([sa]));
+    scr.connect(dest);
+    let micSrc = null;
+    const mix = { dest, scr, track: dest.stream.getAudioTracks()[0] };
+    share.rewireMic = mic => {
+      micSrc?.disconnect();
+      micSrc = mic ? ctx.createMediaStreamSource(new MediaStream([mic])) : null;
+      micSrc?.connect(dest);
+      session?.setMicFlag(!!mic?.enabled);
+    };
+    share.prev.audio = cam.out.getAudioTracks()[0] || null;
+    share.mix = mix;
+    share.rewireMic(share.prev.audio);
+    session.replaceTrack("audio", mix.track, { stop: false });
+  }
+
+  const me = tiles.get(uid);
+  if (me) me.querySelector("video").srcObject = new MediaStream([sv]);
+  me?.classList.add("sharing");
+  updateMirror();
+  syncButtons(localStream);
+  setIcons(uid, { mic: !!(share.mix ? share.prev.audio : cam.out.getAudioTracks()[0])?.enabled, cam: true, teacher: isT });
+  $("share-badge").textContent = sa ? "🖥️ Compartiendo tu pantalla con sonido" : "🖥️ Compartiendo tu pantalla";
+  $("share-badge").hidden = false;
+}
+function stopShare() {
+  if (!share) return;
+  const s = share;
+  share = null;
+  if (session) {
+    session.replaceTrack("video", s.prev.video, { stop: false });
+    if (s.mix) { session.replaceTrack("audio", s.prev.audio, { stop: false }); session.setMicFlag(null); }
+    session.setSharing(false);
+  }
+  s.disp.getTracks().forEach(t => t.stop());
+  if (s.mix) { s.mix.scr.disconnect(); s.mix.track.stop(); s.rewireMic(null); }
+  const me = tiles.get(uid);
+  if (me) { me.classList.remove("sharing"); me.querySelector("video").srcObject = cam?.out || null; }
+  updateMirror();
+  if (session) {
+    syncButtons(localStream);
+    setIcons(uid, { mic: !!localStream?.getAudioTracks()[0]?.enabled, cam: !!localStream?.getVideoTracks()[0]?.enabled, teacher: isT });
+  }
+  $("share-badge").hidden = true;
 }
 
 // ---------- Pantalla completa ----------
@@ -488,6 +584,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && $("room").
 
 function finish(msg) {
   if (isFull()) toggleFull(false);
+  stopShare();
   session?.leave();
   session = null;
   [...meters.keys()].forEach(k => meter(k, null));
@@ -727,7 +824,7 @@ $("d-img-file").onchange = async e => {
 
 // ---------- Arrastrar las decoraciones sobre tu video ----------
 // Funciona sobre tu video grande en la llamada y sobre la vista previa de Ajustes.
-const editorHosts = () => [isT && session ? tiles.get(uid) : null, $("settings").open ? $("s-preview-wrap") : null].filter(Boolean);
+const editorHosts = () => [isT && session && !share ? tiles.get(uid) : null, $("settings").open ? $("s-preview-wrap") : null].filter(Boolean);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function contentRect(video) {
   const vw = video.videoWidth, vh = video.videoHeight, ew = video.clientWidth, eh = video.clientHeight;

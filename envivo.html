@@ -6,8 +6,8 @@
   <title>Key City · En vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261221j">
-  <link rel="stylesheet" href="css/envivo.css?v=20261221j">
+  <link rel="stylesheet" href="css/style.css?v=20261221l">
+  <link rel="stylesheet" href="css/envivo.css?v=20261221l">
 </head>
 <body>
   <header class="topbar">
@@ -65,10 +65,12 @@
         <button id="fx-toggle" class="fx-toggle" hidden aria-expanded="true" aria-controls="fx-panel" title="Mostrar u ocultar efectos">◀</button>
         <div id="stage" class="stage">
           <div id="stage-empty" class="stage-empty">Esperando al profe…</div>
+          <div id="share-badge" class="share-badge" hidden></div>
           <button id="b-settings" class="stage-settings" title="Ajustes de cámara, micrófono y bocina" aria-label="Ajustes">⚙️</button>
           <div class="controls">
             <button id="b-mic" class="ctl on" aria-pressed="true">🎤 <span>Micrófono</span></button>
             <button id="b-cam" class="ctl on" aria-pressed="true">📷 <span>Cámara</span></button>
+            <button id="b-share" class="ctl" hidden aria-pressed="false">🖥️ <span>Compartir</span></button>
             <button id="b-muteall" class="ctl" hidden>🔇 <span>Silenciar a todos</span></button>
             <button id="b-full" class="ctl" title="Pantalla completa" aria-label="Pantalla completa" aria-pressed="false">⛶</button>
             <button id="b-leave" class="ctl danger">📴 <span>Salir</span></button>
@@ -134,6 +136,6 @@
     <div class="actions center"><button id="s-close" class="btn btn-primary">Listo</button></div>
   </dialog>
 
-  <script type="module" src="js/envivo.js?v=20261221j"></script>
+  <script type="module" src="js/envivo.js?v=20261221l"></script>
 </body>
 </html>
