@@ -1,4 +1,4 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=5acb76a2";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d3fda6";
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp,
   query, where, arrayUnion, arrayRemove
