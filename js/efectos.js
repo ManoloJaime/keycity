@@ -64,7 +64,7 @@ function stepBlur(src, W, H, levels, pool) {
   return cur; // se agranda al dibujarlo con suavizado
 }
 
-// opts: { blur: true/false, overlay: { text, anim, pos, sticker, corner } }
+// opts: { blur: true/false, overlay: ver drawOverlay }
 export async function videoPipeline(rawTrack, opts = {}) {
   let overlay = opts.overlay || {};
   let native = false;
@@ -171,8 +171,10 @@ export async function videoPipeline(rawTrack, opts = {}) {
   };
 }
 
-// ---------- Decoraciones (dibujadas con código: texto animado y figuras propias) ----------
-export const hasOverlay = o => !!(o && ((o.text && o.text.trim()) || o.sticker));
+// ---------- Decoraciones (dibujadas con código: texto animado, figuras propias e imágenes del profe) ----------
+// Posiciones en fracciones del cuadro (0 a 1, del centro de cada elemento) y tamaño como factor (1 = normal).
+// o = { text, anim, tx, ty, ts, sticker, sx, sy, ss, images: [{ id, img, x, y, s }] }
+export const hasOverlay = o => !!(o && ((o.text && o.text.trim()) || o.sticker || o.images?.length));
 
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
@@ -183,19 +185,63 @@ function roundRect(g, x, y, w, h, r) {
 function drawOverlay(g, W, H, t, o) {
   if (!hasOverlay(o)) return;
   g.save();
-  if (o.sticker) drawSticker(g, W, H, t, o.sticker, o.corner || "br");
-  if (o.text && o.text.trim()) drawBanner(g, W, H, t, o.text.trim().slice(0, 30), o.anim || "bounce", o.pos || "top");
+  for (const im of o.images || []) drawImageDeco(g, W, H, im);
+  if (o.sticker) drawSticker(g, W, H, t, o.sticker, o);
+  if (o.text && o.text.trim()) drawBanner(g, W, H, t, o.text.trim().slice(0, 30), o);
   g.restore();
 }
 
-function drawBanner(g, W, H, t, text, anim, pos) {
-  const size = Math.round(H * 0.095);
+// Tamaños de cada elemento en pixeles del cuadro (los usa el dibujo y el editor de arrastre)
+const textSize = (H, o) => Math.round(H * 0.095 * (o.ts || 1));
+let measureCtx = null;
+function bannerBox(W, H, text, o) {
+  const size = textSize(H, o);
+  measureCtx ??= document.createElement("canvas").getContext("2d");
+  measureCtx.font = `800 ${size}px "Baloo 2", "Nunito", system-ui, sans-serif`;
+  const tw = measureCtx.measureText(text).width;
+  return { size, bw: tw + size * 1.2, bh: size * 1.45 };
+}
+const stickerSize = (H, o) => H * 0.34 * (o.ss || 1);
+function imageBox(H, im) {
+  const h = H * 0.3 * (im.s || 1);
+  const ar = im.img && im.img.naturalHeight ? im.img.naturalWidth / im.img.naturalHeight : 1;
+  return { w: h * ar, h };
+}
+
+// Cajas de cada elemento, en fracciones del cuadro: para poder arrastrarlos sobre el video
+export function overlayBoxes(o, W, H) {
+  const out = [];
+  if (!hasOverlay(o)) return out;
+  for (const im of o.images || []) {
+    const { w, h } = imageBox(H, im);
+    out.push({ kind: "img", id: im.id, cx: im.x, cy: im.y, w: w / W, h: h / H });
+  }
+  if (o.sticker) { const s = stickerSize(H, o); out.push({ kind: "sticker", cx: o.sx, cy: o.sy, w: s / W, h: s / H }); }
+  if (o.text && o.text.trim()) {
+    const { bw, bh } = bannerBox(W, H, o.text.trim().slice(0, 30), o);
+    // Al deslizar, el texto cruza todo el ancho: solo se mueve hacia arriba o abajo
+    out.push(o.anim === "slide" ? { kind: "text", cx: 0.5, cy: o.ty, w: 1, h: bh / H, onlyY: true }
+                                : { kind: "text", cx: o.tx, cy: o.ty, w: bw / W, h: bh / H });
+  }
+  return out;
+}
+
+function drawImageDeco(g, W, H, im) {
+  if (!im.img || !im.img.complete || !im.img.naturalWidth) return;
+  const { w, h } = imageBox(H, im);
+  g.save();
+  g.shadowColor = "rgba(0,0,0,.3)"; g.shadowBlur = h * 0.05; g.shadowOffsetY = h * 0.02;
+  g.drawImage(im.img, im.x * W - w / 2, im.y * H - h / 2, w, h);
+  g.restore();
+}
+
+function drawBanner(g, W, H, t, text, o) {
+  const anim = o.anim || "bounce";
+  const { size, bw, bh } = bannerBox(W, H, text, o);
   g.font = `800 ${size}px "Baloo 2", "Nunito", system-ui, sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  const tw = g.measureText(text).width;
-  const bw = tw + size * 1.2, bh = size * 1.45;
-  let cx = W / 2, cy = pos === "bottom" ? H - bh * 0.85 : bh * 0.85;
+  let cx = (o.tx ?? 0.5) * W, cy = (o.ty ?? 0.12) * H;
   let scale = 1;
   if (anim === "bounce") { cy += Math.sin(t * 4) * H * 0.012; scale = 1 + Math.sin(t * 4) * 0.03; }
   if (anim === "slide") { const span = W + bw; cx = W + bw / 2 - ((t * W * 0.22) % span); }
@@ -217,16 +263,10 @@ function drawBanner(g, W, H, t, text, anim, pos) {
   g.restore();
 }
 
-function cornerPos(W, H, s, corner) {
-  const m = s * 0.15;
-  return { x: corner.endsWith("l") ? m + s / 2 : W - m - s / 2, y: corner.startsWith("t") ? m + s / 2 : H - m - s / 2 };
-}
-
-function drawSticker(g, W, H, t, kind, corner) {
-  const s = H * 0.34;
-  const { x, y } = cornerPos(W, H, s, corner);
+function drawSticker(g, W, H, t, kind, o) {
+  const s = stickerSize(H, o);
   g.save();
-  g.translate(x, y);
+  g.translate((o.sx ?? 0.85) * W, (o.sy ?? 0.78) * H);
   if (kind === "bear") drawBear(g, s, t);
   if (kind === "stars") drawStars(g, s, t);
   if (kind === "balloons") drawBalloons(g, s, t);

@@ -6,8 +6,8 @@
   <title>Key City · En vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261221g">
-  <link rel="stylesheet" href="css/envivo.css?v=20261221g">
+  <link rel="stylesheet" href="css/style.css?v=20261221h">
+  <link rel="stylesheet" href="css/envivo.css?v=20261221h">
 </head>
 <body>
   <header class="topbar">
@@ -87,7 +87,7 @@
     <p id="s-mic-msg" class="s-msg"></p>
 
     <label>📷 Cámara <select id="s-cam"></select></label>
-    <video id="s-preview" autoplay playsinline muted></video>
+    <div id="s-preview-wrap" class="pv-wrap"><video id="s-preview" autoplay playsinline muted></video></div>
 
     <div id="fx-box" class="fx-box">
     <label class="check"><input type="checkbox" id="s-noise"> 🎧 Reducir ruido de fondo</label>
@@ -101,12 +101,17 @@
       <div class="deco-row">
         <input id="d-text" maxlength="30" value="¡Bienvenidos!" aria-label="Texto">
         <select id="d-anim" aria-label="Animación"><option value="bounce">Rebote</option><option value="slide">Deslizar</option><option value="glow">Brillo</option></select>
-        <select id="d-pos" aria-label="Posición"><option value="top">Arriba</option><option value="bottom">Abajo</option></select>
       </div>
       <div class="deco-row">
         <label>Figura <select id="d-sticker"><option value="">Ninguna</option><option value="bear">🧸 Osito que saluda</option><option value="stars">⭐ Estrellas</option><option value="balloons">🎈 Globos</option></select></label>
-        <label>Esquina <select id="d-corner"><option value="br">Abajo derecha</option><option value="bl">Abajo izquierda</option><option value="tr">Arriba derecha</option><option value="tl">Arriba izquierda</option></select></label>
       </div>
+      <div class="deco-imgs-head">
+        <strong>🖼️ Mis imágenes</strong>
+        <label id="d-img-add" class="btn deco-add">➕ Agregar<input type="file" id="d-img-file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></label>
+      </div>
+      <div id="d-imgs" class="deco-imgs"></div>
+      <p id="d-img-msg" class="s-msg warn"></p>
+      <p class="s-msg muted">Arrastra el texto, la figura o tus imágenes sobre tu video para moverlos. Para cambiar el tamaño usa la esquina ◢ o la rueda del ratón. La × los quita.</p>
       <p class="s-msg muted">Tus alumnos ven tu video con las decoraciones, igual que en la vista previa.</p>
     </fieldset>
     </div>
@@ -128,6 +133,6 @@
     <div class="actions center"><button id="s-close" class="btn btn-primary">Listo</button></div>
   </dialog>
 
-  <script type="module" src="js/envivo.js?v=20261221g"></script>
+  <script type="module" src="js/envivo.js?v=20261221h"></script>
 </body>
 </html>

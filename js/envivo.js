@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221g";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221h";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221g";
-import { noiseFilter, videoPipeline, hasOverlay } from "./efectos.js?v=20261221g";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221h";
+import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes } from "./efectos.js?v=20261221h";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -107,13 +107,43 @@ async function getTrack(kind, deviceId) {
 // cam.raw: lo que entrega el equipo · cam.fx: el efecto activo · cam.out: lo que se muestra y se envía
 let cam = null;
 const fxOn = kind => pref(kind === "audio" ? "noise" : "blur") === "1";
-// Decoraciones (solo el profe): texto animado y figura en una esquina
-const DECO_DEFAULT = { textOn: false, text: "¡Bienvenidos!", anim: "bounce", pos: "top", sticker: "", corner: "br" };
-const getDeco = () => { try { return { ...DECO_DEFAULT, ...JSON.parse(pref("deco") || "{}") }; } catch (e) { return { ...DECO_DEFAULT }; } };
+// Decoraciones (solo el profe): texto animado, figura e imágenes propias, cada una con posición y tamaño
+const DECO_DEFAULT = { textOn: false, text: "¡Bienvenidos!", anim: "bounce", tx: 0.5, ty: 0.12, ts: 1,
+  sticker: "", sx: 0.86, sy: 0.77, ss: 1, images: [] };
+const MAX_IMGS = 8;
+function getDeco() {
+  let d = {};
+  try { d = JSON.parse(pref("deco") || "{}"); } catch (e) { /* valores por defecto */ }
+  // Versión anterior: posición "arriba/abajo" y esquina fija
+  if (d.pos && d.ty === undefined) d.ty = d.pos === "bottom" ? 0.88 : 0.12;
+  if (d.corner && d.sx === undefined) { d.sx = d.corner.endsWith("l") ? 0.14 : 0.86; d.sy = d.corner.startsWith("t") ? 0.23 : 0.77; }
+  delete d.pos; delete d.corner;
+  d = { ...DECO_DEFAULT, ...d };
+  d.images = (Array.isArray(d.images) ? d.images : []).filter(i => i && i.id && pref("deco-img-" + i.id));
+  return d;
+}
+let deco = getDeco();
+const saveDeco = () => setPref("deco", JSON.stringify(deco));
+// Imágenes guardadas en este navegador (ya reducidas), listas para dibujarse
+const imgCache = new Map();
+function imgEl(id) {
+  let im = imgCache.get(id);
+  if (!im) {
+    im = new Image();
+    im.onload = () => applyDeco(true);
+    im.src = pref("deco-img-" + id);
+    imgCache.set(id, im);
+  }
+  return im;
+}
 const overlayOpts = () => {
   if (!isT) return {};
-  const d = getDeco();
-  return { text: d.textOn ? d.text : "", anim: d.anim, pos: d.pos, sticker: d.sticker, corner: d.corner };
+  const d = deco;
+  return {
+    text: d.textOn ? d.text : "", anim: d.anim, tx: d.tx, ty: d.ty, ts: d.ts,
+    sticker: d.sticker, sx: d.sx, sy: d.sy, ss: d.ss,
+    images: d.images.filter(i => i.on).map(i => ({ id: i.id, img: imgEl(i.id), x: i.x, y: i.y, s: i.s }))
+  };
 };
 const needVideoFx = () => fxOn("video") || hasOverlay(overlayOpts());
 // Con texto encima, tu imagen ya no se muestra como espejo (si no, verías las letras al revés)
@@ -121,6 +151,7 @@ function updateMirror() {
   const off = hasOverlay(overlayOpts());
   tiles.get(uid)?.classList.toggle("no-mirror", off);
   $("s-preview").classList.toggle("no-mirror", off);
+  if (typeof resizeObs !== "undefined") renderEditors();
 }
 const FX_HELP = {
   audio: "Quita ruidos como ventilador, teclado o tráfico.",
@@ -441,6 +472,7 @@ function showLocal() {
   const s = cam?.out;
   const v = s?.getVideoTracks();
   $("s-preview").srcObject = v?.length ? new MediaStream(v) : null;
+  renderEditors();
   meter("settings", s?.getAudioTracks()[0], $("s-level"));
 }
 
@@ -461,9 +493,10 @@ function initFxControls() {
   $("s-blur").checked = fxOn("video");
   $("s-deco").hidden = !isT;
   if (isT) {
-    const d = getDeco();
-    $("d-text-on").checked = d.textOn; $("d-text").value = d.text; $("d-anim").value = d.anim; $("d-pos").value = d.pos;
-    $("d-sticker").value = d.sticker; $("d-corner").value = d.corner;
+    const d = deco;
+    $("d-text-on").checked = d.textOn; $("d-text").value = d.text; $("d-anim").value = d.anim;
+    $("d-sticker").value = d.sticker;
+    drawThumbs();
   }
   updateMirror();
   if (cam && !cam.fx.audio) fxMsg("audio", fxOn("audio") ? "No se pudo activar en este equipo o navegador." : "", fxOn("audio") ? "warn" : "");
@@ -521,19 +554,218 @@ for (const [id, kind, key] of [["s-noise", "audio", "noise"], ["s-blur", "video"
 }
 // Decoraciones: los cambios se ven al instante; solo se rearma el video si hace falta
 let decoTimer = 0;
-async function decoChanged() {
-  setPref("deco", JSON.stringify({
-    textOn: $("d-text-on").checked, text: $("d-text").value.slice(0, 30) || DECO_DEFAULT.text,
-    anim: $("d-anim").value, pos: $("d-pos").value, sticker: $("d-sticker").value, corner: $("d-corner").value
-  }));
-  updateMirror();
-  if (!cam?.raw.video) return;
-  const fx = cam.fx.video;
-  if (fx && !fx.native && needVideoFx() && fx.blur === fxOn("video")) fx.setOverlay(overlayOpts());
-  else await refreshTrack("video");
+function decoChanged() {
+  deco.textOn = $("d-text-on").checked;
+  deco.text = $("d-text").value.slice(0, 30) || DECO_DEFAULT.text;
+  deco.anim = $("d-anim").value;
+  deco.sticker = $("d-sticker").value;
+  saveDeco();
+  applyDeco();
 }
-["d-text-on", "d-anim", "d-pos", "d-sticker", "d-corner"].forEach(id => ($(id).onchange = decoChanged));
+// light = true: solo redibuja (al arrastrar); nunca rearma la cámara
+async function applyDeco(light = false) {
+  updateMirror();
+  const fx = cam?.fx.video;
+  if (cam?.raw.video) {
+    if (fx && !fx.native && needVideoFx() && fx.blur === fxOn("video")) fx.setOverlay(overlayOpts());
+    else if (!light) await refreshTrack("video");
+  }
+  renderEditors();
+}
+["d-text-on", "d-anim", "d-sticker"].forEach(id => ($(id).onchange = decoChanged));
 $("d-text").oninput = () => { clearTimeout(decoTimer); decoTimer = setTimeout(decoChanged, 250); };
+
+// ---------- Imágenes propias ----------
+function drawThumbs() {
+  const box = $("d-imgs");
+  box.innerHTML = "";
+  for (const i of deco.images) {
+    const el = document.createElement("div");
+    el.className = "deco-thumb" + (i.on ? " on" : "");
+    el.innerHTML = `<button type="button" class="t-show" title="${i.on ? "Quitar del video" : "Poner en el video"}"><img alt=""></button>
+      <button type="button" class="t-del" title="Borrar imagen" aria-label="Borrar imagen">×</button>`;
+    el.querySelector("img").src = pref("deco-img-" + i.id);
+    el.querySelector(".t-show").onclick = () => { i.on = !i.on; saveDeco(); drawThumbs(); applyDeco(); };
+    el.querySelector(".t-del").onclick = () => {
+      if (!confirm("¿Borrar esta imagen?")) return;
+      deco.images = deco.images.filter(x => x !== i);
+      try { localStorage.removeItem("kc-deco-img-" + i.id); } catch (e) { /* nada */ }
+      imgCache.delete(i.id);
+      saveDeco(); drawThumbs(); applyDeco();
+    };
+    box.append(el);
+  }
+  $("d-img-add").hidden = deco.images.length >= MAX_IMGS;
+}
+// Reduce la imagen (máximo 512 px por lado) para que pese poco y se guarde en este navegador
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image();
+    im.src = url;
+    await im.decode();
+    const k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k));
+    c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+    const webp = c.toDataURL("image/webp", 0.85);
+    return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/png");
+  } finally { URL.revokeObjectURL(url); }
+}
+$("d-img-file").onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  const msg = $("d-img-msg");
+  msg.textContent = "";
+  for (const f of files) {
+    if (deco.images.length >= MAX_IMGS) { msg.textContent = `Puedes guardar hasta ${MAX_IMGS} imágenes. Borra alguna para agregar otra.`; break; }
+    if (!f.type.startsWith("image/")) continue;
+    try {
+      const data = await shrinkImage(f);
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      localStorage.setItem("kc-deco-img-" + id, data);
+      const n = deco.images.length;
+      deco.images.push({ id, on: true, x: 0.5 + (n % 3 - 1) * 0.08, y: 0.5 + (n % 3 - 1) * 0.06, s: 1 });
+    } catch (err) {
+      console.warn(err);
+      msg.textContent = err?.name === "QuotaExceededError" ? "Ya no hay espacio en este navegador. Borra alguna imagen." : "No se pudo abrir esa imagen.";
+    }
+  }
+  saveDeco(); drawThumbs(); applyDeco();
+};
+
+// ---------- Arrastrar las decoraciones sobre tu video ----------
+// Funciona sobre tu video grande en la llamada y sobre la vista previa de Ajustes.
+const editorHosts = () => [isT && session ? tiles.get(uid) : null, $("settings").open ? $("s-preview-wrap") : null].filter(Boolean);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function contentRect(video) {
+  const vw = video.videoWidth, vh = video.videoHeight, ew = video.clientWidth, eh = video.clientHeight;
+  if (!vw || !vh || !ew || !eh) return null;
+  const k = getComputedStyle(video).objectFit === "cover" ? Math.max(ew / vw, eh / vh) : Math.min(ew / vw, eh / vh);
+  const w = vw * k, h = vh * k;
+  return { x: (ew - w) / 2, y: (eh - h) / 2, w, h, vw, vh };
+}
+const LABEL = { text: "Texto", sticker: "Figura", img: "Imagen" };
+function renderEditors() {
+  document.querySelectorAll(".deco-edit").forEach(l => { if (!editorHosts().includes(l.parentElement)) l.remove(); });
+  for (const host of editorHosts()) {
+    const video = host.querySelector("video");
+    let layer = host.querySelector(":scope > .deco-edit");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.className = "deco-edit";
+      host.append(layer);
+      video.addEventListener("loadedmetadata", renderEditors);
+      video.addEventListener("resize", renderEditors);
+      resizeObs.observe(host);
+    }
+    const r = contentRect(video);
+    const boxes = r && cam?.raw.video ? overlayBoxes(overlayOpts(), r.vw, r.vh) : [];
+    layer.hidden = !boxes.length;
+    if (!r) continue;
+    Object.assign(layer.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+    layer.innerHTML = "";
+    for (const b of boxes) {
+      const el = document.createElement("div");
+      el.className = "deco-box";
+      el.dataset.kind = b.kind;
+      if (b.id) el.dataset.id = b.id;
+      el.title = `${LABEL[b.kind]}: arrástralo para moverlo` + (b.onlyY ? " (arriba o abajo)" : "");
+      placeBox(el, b);
+      el.innerHTML = `<span class="db-tag">${LABEL[b.kind]}</span><button type="button" class="db-x" title="Quitar" aria-label="Quitar">×</button><span class="db-rz" title="Cambiar tamaño"></span>`;
+      layer.append(el);
+    }
+  }
+}
+function placeBox(el, b) {
+  Object.assign(el.style, { left: (b.cx - b.w / 2) * 100 + "%", top: (b.cy - b.h / 2) * 100 + "%", width: b.w * 100 + "%", height: b.h * 100 + "%" });
+}
+const resizeObs = new ResizeObserver(() => renderEditors());
+
+// Lee y escribe la posición y el tamaño de cada elemento
+function decoItem(kind, id) {
+  if (kind === "text") return { get: () => ({ x: deco.tx, y: deco.ty, s: deco.ts }), set: v => { deco.tx = v.x; deco.ty = v.y; deco.ts = v.s; } };
+  if (kind === "sticker") return { get: () => ({ x: deco.sx, y: deco.sy, s: deco.ss }), set: v => { deco.sx = v.x; deco.sy = v.y; deco.ss = v.s; } };
+  const i = deco.images.find(x => x.id === id);
+  return i && { get: () => ({ x: i.x, y: i.y, s: i.s }), set: v => { i.x = v.x; i.y = v.y; i.s = v.s; } };
+}
+function removeDeco(kind, id) {
+  if (kind === "text") { deco.textOn = false; $("d-text-on").checked = false; }
+  if (kind === "sticker") { deco.sticker = ""; $("d-sticker").value = ""; }
+  if (kind === "img") { const i = deco.images.find(x => x.id === id); if (i) i.on = false; drawThumbs(); }
+  saveDeco(); applyDeco();
+}
+let dragFrame = 0;
+function liveUpdate() {
+  if (dragFrame) return;
+  dragFrame = requestAnimationFrame(() => {
+    dragFrame = 0;
+    const fx = cam?.fx.video;
+    if (fx && !fx.native) fx.setOverlay(overlayOpts());
+  });
+}
+document.addEventListener("pointerdown", e => {
+  const box = e.target.closest(".deco-box");
+  if (!box || e.button > 0) return;
+  const { kind, id } = box.dataset;
+  if (e.target.closest(".db-x")) { e.preventDefault(); return removeDeco(kind, id); }
+  const item = decoItem(kind, id);
+  if (!item) return;
+  e.preventDefault();
+  const layer = box.parentElement, lr = layer.getBoundingClientRect();
+  const start = item.get(), resize = !!e.target.closest(".db-rz");
+  const onlyY = kind === "text" && deco.anim === "slide";
+  const cx = lr.left + start.x * lr.width, cy = lr.top + start.y * lr.height;
+  const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1;
+  box.classList.add("dragging");
+  box.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const v = { ...start };
+    if (resize) v.s = clamp(start.s * Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0, 0.3, 3);
+    else {
+      if (!onlyY) v.x = clamp(start.x + (ev.clientX - e.clientX) / lr.width, 0, 1);
+      v.y = clamp(start.y + (ev.clientY - e.clientY) / lr.height, 0, 1);
+    }
+    item.set(v);
+    const r = contentRect(layer.parentElement.querySelector("video"));
+    const find = () => r && overlayBoxes(overlayOpts(), r.vw, r.vh).find(x => x.kind === kind && (x.id || "") === (id || ""));
+    let b = find();
+    if (b) {
+      // Que no se salga del cuadro (si cabe completo)
+      const keep = (c, w) => (w >= 1 ? 0.5 : clamp(c, w / 2, 1 - w / 2));
+      const fixed = { ...v, x: onlyY ? v.x : keep(v.x, b.w), y: keep(v.y, b.h) };
+      if (fixed.x !== v.x || fixed.y !== v.y) { item.set(fixed); b = find(); }
+      placeBox(box, b);
+    }
+    liveUpdate();
+  };
+  const up = () => {
+    box.removeEventListener("pointermove", move);
+    box.removeEventListener("pointerup", up);
+    box.removeEventListener("pointercancel", up);
+    saveDeco();
+    renderEditors();
+  };
+  box.addEventListener("pointermove", move);
+  box.addEventListener("pointerup", up);
+  box.addEventListener("pointercancel", up);
+});
+// Rueda del ratón sobre un elemento: más grande o más chico
+let wheelTimer = 0;
+document.addEventListener("wheel", e => {
+  const box = e.target.closest(".deco-box");
+  if (!box) return;
+  e.preventDefault();
+  const item = decoItem(box.dataset.kind, box.dataset.id);
+  if (!item) return;
+  const v = item.get();
+  item.set({ ...v, s: clamp(v.s * (e.deltaY < 0 ? 1.08 : 1 / 1.08), 0.3, 3) });
+  liveUpdate();
+  renderEditors();
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(saveDeco, 300);
+}, { passive: false });
 
 $("s-mic").onchange = e => changeDevice("audio", e.target.value);
 $("s-cam").onchange = e => changeDevice("video", e.target.value);
@@ -566,6 +798,7 @@ $("s-close").onclick = () => $("settings").close();
 $("settings").addEventListener("close", () => {
   meter("settings", null);
   $("s-preview").srcObject = null;
+  renderEditors();
   if (!session) closeCam(); // cámara de prueba: se apaga al cerrar
 
 });

@@ -121,7 +121,8 @@ body.in-call .container.wide { max-width: none; }
 .s-msg { font-size: .85rem; margin: .35em 0 0; min-height: 1.2em; }
 .s-msg.ok { color: #1f8f55; font-weight: 700; }
 .s-msg.warn { color: #b45309; font-weight: 700; }
-#s-preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #262a35; margin-top: .5em; transform: scaleX(-1); }
+.pv-wrap { position: relative; margin-top: .5em; border-radius: 10px; overflow: hidden; }
+#s-preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #262a35; display: block; transform: scaleX(-1); }
 #s-test { margin-top: .6em; }
 .s-help { margin-top: .9em; font-size: .85rem; }
 .s-help summary { cursor: pointer; font-weight: 700; }
@@ -135,9 +136,45 @@ body.in-call .container.wide { max-width: none; }
 .settings label.check input, .fx-panel label.check input { width: 1.15em; height: 1.15em; accent-color: #2bb673; }
 
 /* Decoraciones del profe */
-.deco { border: 2px solid #e6e9f0; border-radius: 10px; padding: .4em .8em .7em; margin-top: 1em; }
+.deco { min-width: 0; border: 2px solid #e6e9f0; border-radius: 10px; padding: .4em .8em .7em; margin-top: 1em; }
 .deco legend { font-weight: 800; padding: 0 .3em; }
 .deco-row { display: flex; flex-wrap: wrap; gap: .5em; margin-top: .5em; align-items: flex-end; }
 .deco-row input { flex: 1 1 150px; padding: .5em .6em; border-radius: 8px; border: 2px solid #d5d9e3; font: inherit; }
 .deco-row label { margin-top: 0; flex: 1 1 140px; }
 .tile.me.no-mirror video, #s-preview.no-mirror { transform: none; }
+
+/* Imágenes propias */
+.deco-imgs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5em; margin-top: .9em; }
+.deco-imgs-head strong { white-space: nowrap; }
+.deco-add { padding: .3em .8em; font-size: .85rem; cursor: pointer; white-space: nowrap; flex: none; }
+.deco-imgs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4em; margin-top: .5em; }
+.deco-imgs:empty { display: none; }
+.deco-thumb { position: relative; aspect-ratio: 1; }
+.deco-thumb .t-show { width: 100%; height: 100%; padding: 3px; border: 2px solid #d5d9e3; border-radius: 8px; background:
+  repeating-conic-gradient(#eef0f5 0 25%, #fff 0 50%) 0 0 / 12px 12px; cursor: pointer; opacity: .45; }
+.deco-thumb.on .t-show { border-color: #2bb673; opacity: 1; }
+.deco-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.deco-thumb .t-del { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border: 0; border-radius: 50%;
+  background: #d92d2d; color: #fff; font-weight: 800; line-height: 20px; padding: 0; cursor: pointer; }
+
+/* Arrastrar decoraciones sobre tu video */
+.deco-edit { position: absolute; z-index: 1; pointer-events: none; }
+.deco-box { position: absolute; pointer-events: auto; cursor: grab; touch-action: none; border-radius: 8px;
+  outline: 2px dashed transparent; outline-offset: 2px; transition: outline-color .15s; }
+.tile:hover .deco-box, .pv-wrap:hover .deco-box { outline-color: rgba(255, 255, 255, .55); }
+.deco-box:hover, .deco-box.dragging { outline-color: #ffc928 !important; }
+.deco-box.dragging { cursor: grabbing; }
+.deco-box .db-tag, .deco-box .db-x, .deco-box .db-rz { position: absolute; opacity: 0; transition: opacity .15s; }
+.deco-box:hover .db-tag, .deco-box:hover .db-x, .deco-box:hover .db-rz, .deco-box.dragging .db-rz { opacity: 1; }
+.deco-box .db-tag { top: -1.7em; left: 0; padding: .1em .45em; border-radius: 5px; background: #ffc928; color: #1f294c;
+  font: 800 .72rem system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+.deco-box .db-x { top: -10px; right: -10px; width: 22px; height: 22px; border: 0; border-radius: 50%; padding: 0;
+  background: #d92d2d; color: #fff; font-weight: 800; line-height: 22px; cursor: pointer; }
+.deco-box .db-rz { right: -7px; bottom: -7px; width: 16px; height: 16px; border-radius: 4px; background: #ffc928;
+  border: 2px solid #1f294c; cursor: nwse-resize; }
+@media (hover: none) {
+  .deco-box { outline-color: rgba(255, 255, 255, .45); }
+  .deco-box .db-x, .deco-box .db-rz { opacity: 1; }
+}
+.tile.cam-off .deco-edit { display: none; }
+.tile .label, .tile .state { z-index: 2; }
