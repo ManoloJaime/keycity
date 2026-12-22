@@ -1,7 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221d";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221e";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221d";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221e";
+import { noiseFilter, blurFilter } from "./efectos.js?v=20261221e";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -102,6 +103,64 @@ async function getTrack(kind, deviceId) {
   return s.getTracks()[0];
 }
 
+// ---------- Cámara y micrófono, con efectos ----------
+// cam.raw: lo que entrega el equipo · cam.fx: el efecto activo · cam.out: lo que se muestra y se envía
+let cam = null;
+const fxOn = kind => pref(kind === "audio" ? "noise" : "blur") === "1";
+const FX_HELP = {
+  audio: "Quita ruidos como ventilador, teclado o tráfico.",
+  video: "La primera vez descarga unos 6 MB. En celulares viejos puede ir lento."
+};
+function fxMsg(kind, text, cls = "") {
+  const el = $(kind === "audio" ? "s-noise-msg" : "s-blur-msg");
+  el.textContent = text || FX_HELP[kind];
+  el.className = "s-msg " + (cls || (text ? "" : "muted"));
+}
+async function openCam() {
+  const s = await getMedia();
+  cam = { raw: { audio: s?.getAudioTracks()[0] || null, video: s?.getVideoTracks()[0] || null }, fx: {}, out: new MediaStream() };
+  for (const kind of ["audio", "video"]) { const t = await outTrack(kind); if (t) cam.out.addTrack(t); }
+  return cam;
+}
+function closeCam() {
+  if (!cam) return;
+  for (const kind of ["audio", "video"]) { cam.fx[kind]?.stop(); cam.raw[kind]?.stop(); }
+  cam.out.getTracks().forEach(t => t.stop());
+  cam = null;
+}
+async function outTrack(kind) {
+  const raw = cam.raw[kind];
+  if (!raw || !fxOn(kind)) { fxMsg(kind, ""); return raw; }
+  try {
+    fxMsg(kind, "Cargando…");
+    const fx = await (kind === "audio" ? noiseFilter(raw) : blurFilter(raw));
+    cam.fx[kind] = fx;
+    fxMsg(kind, fx.native ? "✓ Activado (usando el desenfoque de tu equipo)" : "✓ Activado", "ok");
+    return fx.track;
+  } catch (e) {
+    console.warn(e);
+    fxMsg(kind, "No se pudo activar en este equipo o navegador.", "warn");
+    return raw;
+  }
+}
+// Rehace la pista al cambiar de dispositivo o al activar/desactivar un efecto, sin salir de la llamada
+async function refreshTrack(kind) {
+  const old = cam.out.getTracks().find(t => t.kind === kind);
+  const oldFx = cam.fx[kind];
+  cam.fx[kind] = null;
+  const t = await outTrack(kind);
+  if (!cam) { t?.stop(); return; }
+  if (old && t) t.enabled = old.enabled; // respeta si lo tenías apagado
+  if (session) session.replaceTrack(kind, t, { stop: false });
+  else { if (old) cam.out.removeTrack(old); if (t) cam.out.addTrack(t); }
+  if (oldFx && (oldFx.native || oldFx.track !== t)) oldFx.stop();
+  const me = tiles.get(uid);
+  if (me && kind === "video") me.querySelector("video").srcObject = cam.out;
+  if (me && kind === "audio") meter(uid, cam.out.getAudioTracks()[0], me.querySelector(".lvl i"), me);
+  if (session) syncButtons(cam.out);
+  if ($("settings").open) showLocal();
+}
+
 // Nivel de sonido (0 a 1) de una pista de audio, para las barritas
 let actx = null;
 const meters = new Map(); // clave → { an, buf, el, tile }
@@ -192,8 +251,10 @@ async function enter(call) {
 
   ensureAudioCtx(); // se crea con el toque en "Entrar" para que el navegador deje medir el sonido
   // Cámara y micrófono (si los niega, entra solo a ver y escuchar)
-  const stream = await getMedia();
+  if (!cam) await openCam();
+  const stream = cam.out;
   localStream = stream;
+  const noMedia = !cam.raw.audio && !cam.raw.video;
 
   $("lobby").hidden = true;
   $("districts").hidden = true;
@@ -201,11 +262,11 @@ async function enter(call) {
   $("room-title").textContent = call.label || "Videollamada";
   $("b-muteall").hidden = !isT;
   $("b-leave").innerHTML = isT ? "⏹ <span>Terminar llamada</span>" : "📴 <span>Salir</span>";
-  note(stream ? "" : "No se pudo usar tu cámara ni tu micrófono: estás en la llamada solo para ver y escuchar. Revisa los permisos del navegador.");
-  if (stream && !stream.getVideoTracks().length) note("No se pudo usar tu cámara: solo se comparte tu micrófono.");
+  note(noMedia ? "No se pudo usar tu cámara ni tu micrófono: estás en la llamada solo para ver y escuchar. Revisa los permisos del navegador." : "");
+  if (!noMedia && !cam.raw.video) note("No se pudo usar tu cámara: solo se comparte tu micrófono.");
 
   const mine = tile(uid, `${myName} (tú)`);
-  if (stream) mine.querySelector("video").srcObject = stream;
+  if (stream.getVideoTracks().length) mine.querySelector("video").srcObject = stream;
   meter(uid, stream?.getAudioTracks()[0], mine.querySelector(".lvl i"), mine);
   setIcons(uid, { mic: !!stream?.getAudioTracks().length, cam: !!stream?.getVideoTracks().length, teacher: isT });
   syncButtons(stream);
@@ -298,6 +359,7 @@ function finish(msg) {
   session?.leave();
   session = null;
   [...meters.keys()].forEach(k => meter(k, null));
+  closeCam();
   localStream = null;
   if ($("settings").open) $("settings").close();
   tiles.forEach(t => t.querySelectorAll("video, audio").forEach(m => (m.srcObject = null)));
@@ -316,7 +378,6 @@ window.addEventListener("pagehide", () => session?.leave());
 
 
 // ================= Ajustes de audio y video =================
-let preview = null; // cámara y micrófono de prueba cuando aún no estás en una llamada
 let heardAt = 0;
 
 function micStatus(lv, track) {
@@ -338,7 +399,7 @@ async function fillDevices() {
     if (!list.length) return `<option value="">${none}</option>`;
     return list.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === cur ? "selected" : ""}>${esc(d.label || `${none.split(" ")[0]} ${i + 1}`)}</option>`).join("");
   };
-  const cur = kind => (session ? localStream : preview)?.getTracks().find(t => t.kind === kind)?.getSettings().deviceId || "";
+  const cur = kind => cam?.raw[kind]?.getSettings().deviceId || "";
   $("s-mic").innerHTML = opts("audioinput", cur("audio"), "Sin micrófono");
   $("s-cam").innerHTML = opts("videoinput", cur("video"), "Sin cámara");
   const canSink = "setSinkId" in HTMLMediaElement.prototype;
@@ -348,7 +409,7 @@ async function fillDevices() {
 }
 
 function showLocal() {
-  const s = session ? localStream : preview;
+  const s = cam?.out;
   const v = s?.getVideoTracks();
   $("s-preview").srcObject = v?.length ? new MediaStream(v) : null;
   meter("settings", s?.getAudioTracks()[0], $("s-level"));
@@ -356,7 +417,11 @@ function showLocal() {
 
 async function openSettings() {
   ensureAudioCtx();
-  if (!session && !preview) preview = await getMedia();
+  if (!cam) await openCam(); // en la sala de espera: cámara y micrófono de prueba
+  $("s-noise").checked = fxOn("audio");
+  $("s-blur").checked = fxOn("video");
+  if (!cam.fx.audio) fxMsg("audio", fxOn("audio") ? "No se pudo activar en este equipo o navegador." : "", fxOn("audio") ? "warn" : "");
+  if (!cam.fx.video) fxMsg("video", fxOn("video") ? "No se pudo activar en este equipo o navegador." : "", fxOn("video") ? "warn" : "");
   await fillDevices();
   showLocal();
   heardAt = 0;
@@ -367,24 +432,26 @@ $("b-settings-lobby").onclick = () => openSettings();
 async function changeDevice(kind, deviceId) {
   setPref(kind === "audio" ? "mic" : "cam", deviceId);
   try {
-    const track = await getTrack(kind, deviceId);
-    if (session) {
-      const old = localStream?.getTracks().find(t => t.kind === kind);
-      if (old) track.enabled = old.enabled; // respeta si lo tenías apagado
-      session.replaceTrack(kind, track);
-      const me = tiles.get(uid);
-      if (me && kind === "video") me.querySelector("video").srcObject = localStream;
-      if (me && kind === "audio") meter(uid, track, me.querySelector(".lvl i"), me);
-      syncButtons(localStream);
-    } else if (preview) {
-      preview.getTracks().filter(t => t.kind === kind).forEach(t => { preview.removeTrack(t); t.stop(); });
-      preview.addTrack(track);
-    }
-    showLocal();
+    const raw = await getTrack(kind, deviceId);
+    if (!cam) return raw.stop();
+    const oldRaw = cam.raw[kind];
+    cam.raw[kind] = raw;
+    await refreshTrack(kind);
+    if (oldRaw && oldRaw !== raw) oldRaw.stop();
   } catch (e) {
     console.warn(e);
     $(kind === "audio" ? "s-mic-msg" : "s-spk-msg").textContent = "No se pudo usar ese dispositivo. Prueba con otro.";
   }
+}
+// Efectos: reducción de ruido y fondo desenfocado
+for (const [id, kind, key] of [["s-noise", "audio", "noise"], ["s-blur", "video", "blur"]]) {
+  $(id).onchange = async e => {
+    setPref(key, e.target.checked ? "1" : "0");
+    if (!cam?.raw[kind]) return fxMsg(kind, kind === "audio" ? "No hay micrófono." : "No hay cámara.", "warn");
+    e.target.disabled = true;
+    await refreshTrack(kind);
+    e.target.disabled = false;
+  };
 }
 $("s-mic").onchange = e => changeDevice("audio", e.target.value);
 $("s-cam").onchange = e => changeDevice("video", e.target.value);
@@ -417,6 +484,7 @@ $("s-close").onclick = () => $("settings").close();
 $("settings").addEventListener("close", () => {
   meter("settings", null);
   $("s-preview").srcObject = null;
-  if (!session && preview) { preview.getTracks().forEach(t => t.stop()); preview = null; }
+  if (!session) closeCam(); // cámara de prueba: se apaga al cerrar
+
 });
 navigator.mediaDevices.addEventListener?.("devicechange", () => { if ($("settings").open) fillDevices(); });

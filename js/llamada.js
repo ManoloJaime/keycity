@@ -8,7 +8,7 @@ import {
   getDatabase, ref, set, update, remove, push, onValue, onChildAdded, onChildRemoved, onChildChanged,
   onDisconnect, query, orderByChild, equalTo, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { app } from "./firebase.js?v=20261221d";
+import { app } from "./firebase.js?v=20261221e";
 
 export const rtdb = getDatabase(app);
 
@@ -251,9 +251,10 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     // Lo llama la página según tu micrófono: al hablar, tus compañeros te ven en mejor calidad
     setSpeaking(on) { if (on !== speaking) { speaking = on; applyQuality(); } },
     // Cambiar de micrófono o cámara sin salir de la llamada
-    replaceTrack(kind, track) {
+    // stop: false cuando la pista vieja sigue en uso (p. ej. la cámara original debajo de un efecto)
+    replaceTrack(kind, track, { stop = true } = {}) {
       if (stream) {
-        stream.getTracks().filter(t => t.kind === kind).forEach(t => { stream.removeTrack(t); t.stop(); });
+        stream.getTracks().filter(t => t.kind === kind).forEach(t => { stream.removeTrack(t); if (stop) t.stop(); });
         if (track) stream.addTrack(track);
       }
       peers.forEach(p => p.pc.getTransceivers().forEach(tr => {

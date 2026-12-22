@@ -86,3 +86,5 @@
   vertical-align: middle; overflow: hidden; }
 .tile .lvl i { display: block; height: 100%; width: 0; background: #6ee7a0; transition: width .08s linear; }
 .tile.speaking { box-shadow: 0 0 0 3px #6ee7a0 inset; }
+.settings label.check { flex-direction: row; align-items: center; gap: .55em; cursor: pointer; }
+.settings label.check input { width: 1.15em; height: 1.15em; accent-color: #2bb673; }

@@ -6,8 +6,8 @@
   <title>Key City · En vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261221d">
-  <link rel="stylesheet" href="css/envivo.css?v=20261221d">
+  <link rel="stylesheet" href="css/style.css?v=20261221e">
+  <link rel="stylesheet" href="css/envivo.css?v=20261221e">
 </head>
 <body>
   <header class="topbar">
@@ -75,9 +75,13 @@
     <label>🎤 Micrófono <select id="s-mic"></select></label>
     <div class="meter" aria-hidden="true"><div id="s-level"></div></div>
     <p id="s-mic-msg" class="s-msg"></p>
+    <label class="check"><input type="checkbox" id="s-noise"> 🎧 Reducir ruido de fondo</label>
+    <p id="s-noise-msg" class="s-msg muted">Quita ruidos como ventilador, teclado o tráfico.</p>
 
     <label>📷 Cámara <select id="s-cam"></select></label>
     <video id="s-preview" autoplay playsinline muted></video>
+    <label class="check"><input type="checkbox" id="s-blur"> 🌫️ Desenfocar mi fondo</label>
+    <p id="s-blur-msg" class="s-msg muted">La primera vez descarga unos 6 MB. En celulares viejos puede ir lento.</p>
 
     <label id="s-spk-row">🔊 Bocina o audífonos <select id="s-spk"></select></label>
     <button id="s-test" class="btn">🔊 Probar sonido</button>
@@ -96,6 +100,6 @@
     <div class="actions center"><button id="s-close" class="btn btn-primary">Listo</button></div>
   </dialog>
 
-  <script type="module" src="js/envivo.js?v=20261221d"></script>
+  <script type="module" src="js/envivo.js?v=20261221e"></script>
 </body>
 </html>
