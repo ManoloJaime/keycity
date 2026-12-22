@@ -65,6 +65,8 @@ body.in-call .container.wide { max-width: none; }
 .ctl:disabled { opacity: .45; cursor: not-allowed; }
 .ctl.danger { background: #c62828; }
 #b-muteall { background: #5b6275; }
+#b-full { background: #3a4050; font-size: 1.05rem; padding: .45em .8em; }
+#b-full.on { background: #2f6fd6; }
 
 /* Alumnos: dos columnas con desplazamiento */
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start;
@@ -180,3 +182,13 @@ body.in-call .container.wide { max-width: none; }
 .tile .label, .tile .state { z-index: 2; }
 .deco-thumb.gif::after { content: "GIF"; position: absolute; left: 4px; bottom: 4px; padding: 0 .3em; border-radius: 4px;
   background: #1f294c; color: #ffc928; font: 800 .62rem system-ui, sans-serif; pointer-events: none; }
+
+/* Pantalla completa: la sala ocupa toda la pantalla */
+#room:fullscreen, #room.fake-fs { margin: 0; border-radius: 0; padding: .7em; display: flex; flex-direction: column; overflow: auto; }
+#room.fake-fs { position: fixed; inset: 0; z-index: 1000; }
+#room:fullscreen .room-grid, #room.fake-fs .room-grid { flex: 1; height: auto; min-height: 0; }
+#room:fullscreen::backdrop { background: #14161c; }
+body.fake-fs-on { overflow: hidden; }
+@media (max-width: 900px) {
+  #room:fullscreen .room-grid, #room.fake-fs .room-grid { flex: none; }
+}

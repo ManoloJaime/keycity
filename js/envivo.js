@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221i";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221j";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221i";
-import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=20261221i";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221j";
+import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=20261221j";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -450,7 +450,44 @@ function syncButtons(stream) {
   }
 }
 
+// ---------- Pantalla completa ----------
+// En iPhone el navegador no deja poner una página en pantalla completa: ahí la sala cubre toda la ventana.
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const isFull = () => !!fsElement() || $("room").classList.contains("fake-fs");
+function setFakeFs(on) {
+  $("room").classList.toggle("fake-fs", on);
+  document.body.classList.toggle("fake-fs-on", on);
+  syncFullBtn();
+}
+async function toggleFull(on = !isFull()) {
+  const room = $("room");
+  if (!on) {
+    if (fsElement()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document).catch?.(() => {});
+    setFakeFs(false);
+    return;
+  }
+  const req = room.requestFullscreen || room.webkitRequestFullscreen;
+  if (req) {
+    try { await req.call(room, { navigationUI: "hide" }); syncFullBtn(); return; } catch (e) { /* sin permiso: modo de respaldo */ }
+  }
+  setFakeFs(true);
+}
+function syncFullBtn() {
+  const on = isFull(), b = $("b-full");
+  b.textContent = on ? "🗗" : "⛶";
+  b.title = on ? "Salir de pantalla completa" : "Pantalla completa";
+  b.setAttribute("aria-label", b.title);
+  b.setAttribute("aria-pressed", String(on));
+  b.classList.toggle("on", on);
+  renderEditors();
+}
+$("b-full").onclick = () => toggleFull();
+document.addEventListener("fullscreenchange", syncFullBtn);
+document.addEventListener("webkitfullscreenchange", syncFullBtn);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("room").classList.contains("fake-fs")) setFakeFs(false); });
+
 function finish(msg) {
+  if (isFull()) toggleFull(false);
   session?.leave();
   session = null;
   [...meters.keys()].forEach(k => meter(k, null));
