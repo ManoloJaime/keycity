@@ -325,13 +325,13 @@ function meshTransport({ id, me, teacher, stream, hooks, infos, isLeft }) {
 
 // =====================================================================
 // Servidor (Cloudflare Realtime SFU): una sola conexión por persona.
-// Publicas tu audio y tu video (en 3 tamaños: f = completo, h = mitad, q = cuarto) y pides los de los demás.
+// Publicas tu audio y tu video (en 2 tamaños: f = completo, h = mitad) y pides los de los demás.
 // Cada quien escoge qué tamaño recibe de cada persona.
 // =====================================================================
+// Chrome solo manda 2 tamaños con una cámara de 640×360, así que se usan dos: f (completo) y h (mitad)
 const LAYERS = [
   { rid: "f", scaleResolutionDownBy: 1, maxBitrate: 450000, maxFramerate: 15 },
-  { rid: "h", scaleResolutionDownBy: 2, maxBitrate: 200000, maxFramerate: 15 },
-  { rid: "q", scaleResolutionDownBy: 4, maxBitrate: 80000, maxFramerate: 10 }
+  { rid: "h", scaleResolutionDownBy: 2, maxBitrate: 160000, maxFramerate: 12 }
 ];
 
 async function sfuTransport({ id, me, teacher, stream, hooks, infos, isLeft, setMine }) {
@@ -392,16 +392,15 @@ async function sfuTransport({ id, me, teacher, stream, hooks, infos, isLeft, set
 
   // ¿Qué tamaño quiero de cada quien?
   //  · Del profe: completo. · Si soy el profe: completo con pocos alumnos, mitad con más.
-  //  · De un compañero: cuarto; mitad mientras habla. · Con la página oculta: el más chico.
-  let speaking = false, sharing = false;
-  const talking = new Set();
+  //  · De un compañero: mitad; completo mientras habla en grupos chicos. · Con la página oculta: el chico.
+  let sharing = false;
   function wantRid(uid) {
-    if (document.visibilityState === "hidden") return "q";
+    if (document.visibilityState === "hidden") return "h";
     const n = infos.size + 1;
     if (infos.get(uid)?.teacher) return "f";
     if (teacher) return n <= 4 ? "f" : "h";
     if (n <= 3) return "f";
-    return talking.has(uid) ? "h" : "q";
+    return "h";
   }
 
   async function pull(uid) {
@@ -474,30 +473,15 @@ async function sfuTransport({ id, me, teacher, stream, hooks, infos, isLeft, set
   }
   function applyQuality() { applySend(); applyReceive(); }
 
-  // Quién está hablando (por el nivel del audio que te llega), revisado cada segundo
-  const talkTimer = setInterval(async () => {
-    if (teacher || isLeft()) return; // el profe siempre recibe a todos igual
-    const lv = new Map();
-    (await pc.getStats()).forEach(s => {
-      if (s.type === "inbound-rtp" && s.kind === "audio" && byMid.has(s.mid)) lv.set(byMid.get(s.mid), s.audioLevel || 0);
-    });
-    let changed = false;
-    lv.forEach((v, uid) => {
-      const on = v > 0.04;
-      if (on !== talking.has(uid)) { on ? talking.add(uid) : talking.delete(uid); changed = true; }
-    });
-    if (changed) applyReceive();
-  }, 1000);
-
   setTimeout(applySend, 500);
   return {
     mode: "sfu",
     mine: () => ({ sfu: sessionId }),
     peerAdded(uid) { pull(uid); applyQuality(); },
     peerChanged(uid) { pull(uid); applyQuality(); },
-    peerRemoved(uid) { talking.delete(uid); drop(uid); applyQuality(); },
+    peerRemoved(uid) { drop(uid); applyQuality(); },
     applyQuality,
-    setSpeaking(on) { speaking = on; },
+    setSpeaking() {},
     setSharing(on) { sharing = on; applySend(); },
     replaceTrack(kind, track) {
       tx[kind].sender.replaceTrack(track).catch(e => console.warn("replaceTrack", e));
@@ -508,7 +492,6 @@ async function sfuTransport({ id, me, teacher, stream, hooks, infos, isLeft, set
       return { mode: "sfu", server: s, peers: [...pulls.keys()].map(uid => ({ uid, ...summarizeMids(s.raw, Object.values(pulls.get(uid).mids)) })) };
     },
     close() {
-      clearInterval(talkTimer);
       pc.close();
       setMine({ sfu: null });
     }
