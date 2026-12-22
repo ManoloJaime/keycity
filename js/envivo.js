@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221f";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221g";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221f";
-import { noiseFilter, videoPipeline, hasOverlay } from "./efectos.js?v=20261221f";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221g";
+import { noiseFilter, videoPipeline, hasOverlay } from "./efectos.js?v=20261221g";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -228,6 +228,8 @@ function tickMeters() {
 let session = null;
 let localStream = null;
 const tiles = new Map(); // uid → elemento
+const teacherIds = new Set(); // quién es el profe (va en grande al centro)
+const isStageId = id => (id === uid ? isT : teacherIds.has(id));
 
 function tile(id, name) {
   let t = tiles.get(id);
@@ -237,7 +239,7 @@ function tile(id, name) {
     // El video siempre va en silencio (así nunca lo bloquea el navegador); el sonido va en su propio <audio>
     t.innerHTML = `<video autoplay playsinline muted></video>${id === uid ? "" : "<audio autoplay></audio>"}
       <div class="avatar-ph"></div><div class="label"><span class="nm"></span> <span class="ic"></span><span class="lvl"><i></i></span></div><div class="state"></div>`;
-    $("tiles").append(t);
+    (isStageId(id) ? $("stage") : $("tiles")).append(t);
     tiles.set(id, t);
     layout();
   }
@@ -248,14 +250,16 @@ function tile(id, name) {
   return t;
 }
 function setIcons(id, info) {
+  if (info.teacher && id !== uid) teacherIds.add(id);
   const t = tile(id);
+  if (isStageId(id) && t.parentElement !== $("stage")) { $("stage").append(t); layout(); }
   t.querySelector(".ic").textContent = info.mic === false ? "🔇" : "";
   t.classList.toggle("cam-off", info.cam === false);
   t.classList.toggle("teacher", !!info.teacher);
 }
 function layout() {
   const n = tiles.size;
-  $("tiles").dataset.n = String(Math.min(n, 9));
+  $("stage-empty").hidden = !!$("stage").querySelector(".tile");
   $("room-count").textContent = n === 1 ? "Solo tú por ahora" : `${n} personas`;
 }
 function note(text) {
@@ -278,6 +282,8 @@ async function enter(call) {
   $("lobby").hidden = true;
   $("districts").hidden = true;
   $("room").hidden = false;
+  document.body.classList.add("in-call");
+  setupFxPanel(true);
   $("room-title").textContent = call.label || "Videollamada";
   $("b-muteall").hidden = !isT;
   $("b-leave").innerHTML = isT ? "⏹ <span>Terminar llamada</span>" : "📴 <span>Salir</span>";
@@ -293,7 +299,7 @@ async function enter(call) {
 
   try {
     session = await joinCall({ id: call.id, me: uid, name: myName, teacher: isT, stream }, {
-      onPeer: (id, info) => { tile(id, info.name || "?"); setIcons(id, info); },
+      onPeer: (id, info) => { if (info.teacher) teacherIds.add(id); tile(id, info.name || "?"); setIcons(id, info); },
       onPeerLeft: id => { meter(id, null); tiles.get(id)?.remove(); tiles.delete(id); layout(); },
       onStream: (id, s) => {
         const t = tile(id);
@@ -388,6 +394,9 @@ function finish(msg) {
   tiles.clear();
   $("room").hidden = true;
   $("lobby").hidden = false;
+  document.body.classList.remove("in-call");
+  setupFxPanel(false);
+  teacherIds.clear();
   $("districts").hidden = isT;
   note("");
   if (msg) alert(msg);
@@ -438,6 +447,16 @@ function showLocal() {
 async function openSettings() {
   ensureAudioCtx();
   if (!cam) await openCam(); // en la sala de espera: cámara y micrófono de prueba
+  initFxControls();
+  await fillDevices();
+  showLocal();
+  heardAt = 0;
+  if (!$("settings").open) $("settings").showModal();
+}
+$("b-settings-lobby").onclick = () => openSettings();
+
+// Casillas de efectos y decoraciones con lo guardado
+function initFxControls() {
   $("s-noise").checked = fxOn("audio");
   $("s-blur").checked = fxOn("video");
   $("s-deco").hidden = !isT;
@@ -447,14 +466,34 @@ async function openSettings() {
     $("d-sticker").value = d.sticker; $("d-corner").value = d.corner;
   }
   updateMirror();
-  if (!cam.fx.audio) fxMsg("audio", fxOn("audio") ? "No se pudo activar en este equipo o navegador." : "", fxOn("audio") ? "warn" : "");
-  if (!cam.fx.video) fxMsg("video", fxOn("video") ? "No se pudo activar en este equipo o navegador." : "", fxOn("video") ? "warn" : "");
-  await fillDevices();
-  showLocal();
-  heardAt = 0;
-  if (!$("settings").open) $("settings").showModal();
+  if (cam && !cam.fx.audio) fxMsg("audio", fxOn("audio") ? "No se pudo activar en este equipo o navegador." : "", fxOn("audio") ? "warn" : "");
+  if (cam && !cam.fx.video && fxOn("video")) fxMsg("video", "No se pudo activar en este equipo o navegador.", "warn");
 }
-$("b-settings-lobby").onclick = () => openSettings();
+
+// Panel de efectos del profe durante la llamada: los mismos controles pasan del menú de Ajustes al panel
+function setupFxPanel(inCall) {
+  const show = inCall && isT;
+  const grid = $("room-grid");
+  $("fx-panel").hidden = !show;
+  $("fx-toggle").hidden = !show;
+  grid.classList.toggle("no-fx", !show);
+  if (show) {
+    $("fx-slot").append($("fx-box"));
+    initFxControls();
+    // En pantallas angostas el panel se abre encima del video: empieza plegado
+    if (matchMedia("(max-width: 900px)").matches) setFxCollapsed(true, false);
+    else setFxCollapsed(pref("fx-collapsed") === "1");
+  } else {
+    $("settings").insertBefore($("fx-box"), $("s-spk-row"));
+  }
+}
+function setFxCollapsed(on, save = true) {
+  $("room-grid").classList.toggle("fx-collapsed", on);
+  $("fx-toggle").textContent = on ? "▶" : "◀";
+  $("fx-toggle").setAttribute("aria-expanded", String(!on));
+  if (save) setPref("fx-collapsed", on ? "1" : "0");
+}
+$("fx-toggle").onclick = () => setFxCollapsed(!$("room-grid").classList.contains("fx-collapsed"));
 
 async function changeDevice(kind, deviceId) {
   setPref(kind === "audio" ? "mic" : "cam", deviceId);

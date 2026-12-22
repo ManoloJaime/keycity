@@ -6,8 +6,8 @@
   <title>Key City · En vivo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261221f">
-  <link rel="stylesheet" href="css/envivo.css?v=20261221f">
+  <link rel="stylesheet" href="css/style.css?v=20261221g">
+  <link rel="stylesheet" href="css/envivo.css?v=20261221g">
 </head>
 <body>
   <header class="topbar">
@@ -49,7 +49,7 @@
       <p class="muted tiny center privacy">🔒 Al entrar, el navegador te pedirá permiso para usar la cámara y el micrófono. La videollamada no se graba y solo la ven quienes están en ella.</p>
     </section>
 
-    <!-- Dentro de la llamada -->
+    <!-- Dentro de la llamada: efectos (solo profe) · profe al centro · alumnos a la derecha -->
     <section id="room" hidden>
       <div class="room-head">
         <h2 id="room-title">Videollamada</h2>
@@ -57,13 +57,23 @@
       </div>
       <p id="room-note" class="notice" hidden></p>
       <button id="b-sound" class="sound-btn" hidden>🔊 Toca aquí para activar el sonido</button>
-      <div id="tiles" class="tiles"></div>
-      <div class="controls">
-        <button id="b-mic" class="ctl on" aria-pressed="true">🎤 <span>Micrófono</span></button>
-        <button id="b-cam" class="ctl on" aria-pressed="true">📷 <span>Cámara</span></button>
-        <button id="b-settings" class="ctl on">⚙️ <span>Ajustes</span></button>
-        <button id="b-muteall" class="ctl" hidden>🔇 <span>Silenciar a todos</span></button>
-        <button id="b-leave" class="ctl danger">📴 <span>Salir</span></button>
+      <div id="room-grid" class="room-grid">
+        <aside id="fx-panel" class="fx-panel" hidden aria-label="Efectos">
+          <h3>✨ Efectos</h3>
+          <div id="fx-slot"></div>
+        </aside>
+        <button id="fx-toggle" class="fx-toggle" hidden aria-expanded="true" aria-controls="fx-panel" title="Mostrar u ocultar efectos">◀</button>
+        <div id="stage" class="stage">
+          <div id="stage-empty" class="stage-empty">Esperando al profe…</div>
+          <button id="b-settings" class="stage-settings" title="Ajustes de cámara, micrófono y bocina" aria-label="Ajustes">⚙️</button>
+          <div class="controls">
+            <button id="b-mic" class="ctl on" aria-pressed="true">🎤 <span>Micrófono</span></button>
+            <button id="b-cam" class="ctl on" aria-pressed="true">📷 <span>Cámara</span></button>
+            <button id="b-muteall" class="ctl" hidden>🔇 <span>Silenciar a todos</span></button>
+            <button id="b-leave" class="ctl danger">📴 <span>Salir</span></button>
+          </div>
+        </div>
+        <div id="tiles" class="tiles" aria-label="Participantes"></div>
       </div>
     </section>
   </main>
@@ -75,11 +85,13 @@
     <label>🎤 Micrófono <select id="s-mic"></select></label>
     <div class="meter" aria-hidden="true"><div id="s-level"></div></div>
     <p id="s-mic-msg" class="s-msg"></p>
-    <label class="check"><input type="checkbox" id="s-noise"> 🎧 Reducir ruido de fondo</label>
-    <p id="s-noise-msg" class="s-msg muted">Quita ruidos como ventilador, teclado o tráfico.</p>
 
     <label>📷 Cámara <select id="s-cam"></select></label>
     <video id="s-preview" autoplay playsinline muted></video>
+
+    <div id="fx-box" class="fx-box">
+    <label class="check"><input type="checkbox" id="s-noise"> 🎧 Reducir ruido de fondo</label>
+    <p id="s-noise-msg" class="s-msg muted">Quita ruidos como ventilador, teclado o tráfico.</p>
     <label class="check"><input type="checkbox" id="s-blur"> 🌫️ Desenfocar mi fondo</label>
     <p id="s-blur-msg" class="s-msg muted">La primera vez descarga unos 6 MB. En celulares viejos puede ir lento.</p>
 
@@ -97,6 +109,7 @@
       </div>
       <p class="s-msg muted">Tus alumnos ven tu video con las decoraciones, igual que en la vista previa.</p>
     </fieldset>
+    </div>
 
     <label id="s-spk-row">🔊 Bocina o audífonos <select id="s-spk"></select></label>
     <button id="s-test" class="btn">🔊 Probar sonido</button>
@@ -115,6 +128,6 @@
     <div class="actions center"><button id="s-close" class="btn btn-primary">Listo</button></div>
   </dialog>
 
-  <script type="module" src="js/envivo.js?v=20261221f"></script>
+  <script type="module" src="js/envivo.js?v=20261221g"></script>
 </body>
 </html>
