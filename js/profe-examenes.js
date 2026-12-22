@@ -1,4 +1,4 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=c1d32764";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=5acb76a2";
 import { fmtDuration } from "./foco.js?v=018af87c";
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,

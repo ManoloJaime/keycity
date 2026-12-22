@@ -1,4 +1,4 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=c1d32764";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=5acb76a2";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast

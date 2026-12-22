@@ -1,4 +1,4 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=c1d32764";
+import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=5acb76a2";
 import { ITEMS, SLOTS, SPRITES, avatarHtml, swapAvatar, warmAvatar, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
