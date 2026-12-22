@@ -8,7 +8,7 @@ import {
   getDatabase, ref, set, update, remove, push, onValue, onChildAdded, onChildRemoved, onChildChanged,
   onDisconnect, query, orderByChild, equalTo, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { app } from "./firebase.js?v=20261221a";
+import { app } from "./firebase.js?v=20261221b";
 
 export const rtdb = getDatabase(app);
 
@@ -78,8 +78,10 @@ export async function joinCall({ id, me, name, teacher, stream }, hooks = {}) {
     peers.set(uid, p);
     const remoteStream = new MediaStream();
     pc.ontrack = e => {
-      remoteStream.addTrack(e.track);
+      if (!remoteStream.getTracks().includes(e.track)) remoteStream.addTrack(e.track);
       hooks.onStream?.(uid, remoteStream);
+      // Algunas pistas llegan "en pausa" y se activan después: avisar otra vez
+      e.track.onunmute = () => hooks.onStream?.(uid, remoteStream);
     };
     pc.onicecandidate = e => { if (e.candidate) send(uid, { type: "ice", cand: JSON.stringify(e.candidate) }); };
     pc.onconnectionstatechange = () => {

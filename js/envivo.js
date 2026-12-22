@@ -1,7 +1,7 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221a";
+import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=20261221b";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221a";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall } from "./llamada.js?v=20261221b";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -89,7 +89,8 @@ function tile(id, name) {
   if (!t) {
     t = document.createElement("div");
     t.className = "tile" + (id === uid ? " me" : "");
-    t.innerHTML = `<video autoplay playsinline ${id === uid ? "muted" : ""}></video>
+    // El video siempre va en silencio (así nunca lo bloquea el navegador); el sonido va en su propio <audio>
+    t.innerHTML = `<video autoplay playsinline muted></video>${id === uid ? "" : "<audio autoplay></audio>"}
       <div class="avatar-ph"></div><div class="label"><span class="nm"></span> <span class="ic"></span></div><div class="state"></div>`;
     $("tiles").append(t);
     tiles.set(id, t);
@@ -152,9 +153,12 @@ async function enter(call) {
       onPeer: (id, info) => { tile(id, info.name || "?"); setIcons(id, info); },
       onPeerLeft: id => { tiles.get(id)?.remove(); tiles.delete(id); layout(); },
       onStream: (id, s) => {
-        const v = tile(id).querySelector("video");
-        if (v.srcObject !== s) v.srcObject = s;
-        v.play().catch(() => note("Toca la pantalla para activar el sonido."));
+        const t = tile(id);
+        const v = t.querySelector("video"), a = t.querySelector("audio");
+        const vt = s.getVideoTracks(), at = s.getAudioTracks();
+        // Se rearma cada vez que llega una pista para que el navegador tome las nuevas
+        if (vt.length && !sameTracks(v.srcObject, vt)) { v.srcObject = new MediaStream(vt); v.play().catch(() => {}); }
+        if (a && at.length && !sameTracks(a.srcObject, at)) { a.srcObject = new MediaStream(at); playAudio(a); }
       },
       onState: (id, st) => {
         const t = tiles.get(id);
@@ -189,7 +193,7 @@ async function enter(call) {
     finish("");
   };
   // Al tocar la pantalla, reintentar reproducir (algunos celulares bloquean el sonido automático)
-  $("tiles").onclick = () => $("tiles").querySelectorAll("video").forEach(v => v.play().catch(() => {}));
+  $("tiles").onclick = () => $("tiles").querySelectorAll("video, audio").forEach(m => m.play().catch(() => {}));
 
   function toggle(kind) {
     const track = stream?.getTracks().find(t => t.kind === kind);
@@ -199,6 +203,17 @@ async function enter(call) {
     setIcons(uid, { mic: !!stream.getAudioTracks()[0]?.enabled, cam: !!stream.getVideoTracks()[0]?.enabled, teacher: isT });
   }
 }
+
+const sameTracks = (ms, tracks) => !!ms && ms.getTracks().length === tracks.length && tracks.every(t => ms.getTracks().includes(t));
+
+// Si el navegador bloquea el sonido automático, un toque en "Activar sonido" lo desbloquea para todos
+function playAudio(a) {
+  a.play().then(() => ($("b-sound").hidden = true)).catch(() => ($("b-sound").hidden = false));
+}
+$("b-sound").onclick = () => {
+  document.querySelectorAll("#tiles audio").forEach(a => a.play().catch(() => {}));
+  $("b-sound").hidden = true;
+};
 
 function syncButtons(stream) {
   const a = stream?.getAudioTracks()[0], v = stream?.getVideoTracks()[0];
@@ -213,7 +228,8 @@ function syncButtons(stream) {
 function finish(msg) {
   session?.leave();
   session = null;
-  tiles.forEach(t => t.querySelector("video").srcObject = null);
+  tiles.forEach(t => t.querySelectorAll("video, audio").forEach(m => (m.srcObject = null)));
+  $("b-sound").hidden = true;
   tiles.forEach(t => t.remove());
   tiles.clear();
   $("room").hidden = true;
