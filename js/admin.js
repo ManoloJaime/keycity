@@ -1,5 +1,8 @@
 import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d3fda6";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook } from "./profe-nav.js?v=4b5564c8";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=3d5c0570";
+import { openThread, rtdb, fmtTime } from "./buzon.js?v=f50aa2d8";
+import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
+import { ref as dbRef, get as dbGet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { gradeAttempt } from "./grading.js?v=c8c985a1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -30,8 +33,8 @@ const sortEs = (a, b) => String(a).localeCompare(String(b), "es", { numeric: tru
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // ---------- Vistas: #clases · #clase/<id> · #perfil · #alumnos[/<grupo>] · #extras ----------
-const VIEWS = ["clases", "clase", "perfil", "alumnos", "extras"];
-const SUB = { clases: "Mis clases", clase: "Mis clases", perfil: "Mi perfil", alumnos: "Alumnos", extras: "Extras" };
+const VIEWS = ["clases", "clase", "perfil", "alumnos", "extras", "mensajes"];
+const SUB = { clases: "Mis clases", clase: "Mis clases", perfil: "Mi perfil", alumnos: "Alumnos", extras: "Extras", mensajes: "Mensajes" };
 function route() {
   let [view, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (!VIEWS.includes(view)) view = "clases";
@@ -40,6 +43,7 @@ function route() {
   $("top-sub").textContent = `Ayuntamiento · ${SUB[view]}`;
   if (view === "clase") renderClass(arg);
   if (view === "perfil") renderProfile();
+  if (view === "mensajes") renderThreads();
   if (view === "alumnos" && arg && groups.some(g => g.id === arg)) {
     $("new-group").value = arg; $("filter-group").value = arg; renderStudents();
   }
@@ -91,6 +95,56 @@ function progressOf(g) {
 const bookOf = g => books.find(b => b.id === g.bookId);
 const studentsOf = id => students.filter(s => s.groupId === id && s.active);
 
+// ---------- Horario: { days: [0-6] (0 = domingo), start: "10:00", end: "11:00" } ----------
+const DAY = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const WEEK = [1, 2, 3, 4, 5, 6, 0]; // la semana empieza en lunes
+const listEs = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " y " + a.at(-1);
+const toMin = t => { const [h, m] = String(t || "").split(":").map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+function schedText(sc) {
+  if (!sc?.days?.length) return "";
+  const days = WEEK.filter(d => sc.days.includes(d)).map(d => DAY[d]);
+  return `${listEs(days)}${sc.start ? " · " + sc.start + (sc.end ? "–" + sc.end : "") : ""}`;
+}
+// "En clase ahora", "Hoy 10:00" o "Próxima: Mié 10:00"
+function nextText(sc) {
+  if (!sc?.days?.length) return "";
+  const now = new Date(), today = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
+  const st = toMin(sc.start), en = toMin(sc.end) ?? (st != null ? st + 60 : null);
+  if (sc.days.includes(today) && st != null) {
+    if (mins >= st && mins < en) return "🟢 En clase ahora";
+    if (mins < st) return `Hoy ${sc.start}`;
+  }
+  for (let k = 1; k <= 7; k++) {
+    const d = (today + k) % 7;
+    if (sc.days.includes(d)) return `Próxima: ${k === 1 ? "mañana" : DAY[d]}${sc.start ? " " + sc.start : ""}`;
+  }
+  return "";
+}
+
+// ---------- Mensajes sin leer (los avisa la barra lateral) ----------
+let inbox = {};
+document.addEventListener("kc-inbox", e => {
+  inbox = e.detail || {};
+  document.querySelectorAll("[data-unread]").forEach(el => {
+    const n = Number(inbox[el.dataset.unread]?.unreadT) || 0;
+    el.hidden = !n; el.textContent = n;
+  });
+  if (!$("view-mensajes").hidden) renderThreads();
+});
+const unreadBadge = sid => { const n = Number(inbox[sid]?.unreadT) || 0; return `<span class="dot-badge" data-unread="${sid}" ${n ? "" : "hidden"}>${n}</span>`; };
+
+// Personajes de los alumnos (para su círculo)
+let avatars = null;
+async function loadAvatars() {
+  if (avatars) return avatars;
+  try { avatars = (await dbGet(dbRef(rtdb, "avatars"))).val() || {}; } catch (e) { console.warn(e); avatars = {}; }
+  return avatars;
+}
+const studentCircle = (s, size = 38) => {
+  const av = avatars?.[s.id] || {};
+  return lookCircle(lookOf(av), av.color || defaultColor(s.id), size);
+};
+
 // ---------- Mis clases ----------
 function renderClasses() {
   const first = (myProfile.displayName || "").split(" ")[0];
@@ -100,13 +154,14 @@ function renderClasses() {
   $("class-grid").innerHTML = groups.map(g => {
     const b = bookOf(g), p = progressOf(g), n = studentsOf(g.id).length;
     return `<div class="class-card" role="link" tabindex="0" data-open="${g.id}" style="--bc:${esc(b?.color || "#16794a")}">
-      <div class="cc-top"><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div></div>
+      <div class="cc-top"><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div>
+        ${g.schedule?.days?.length ? `<div class="cc-sched">🗓️ ${esc(schedText(g.schedule))}<b>${esc(nextText(g.schedule))}</b></div>` : ""}</div>
       <div class="cc-body">
         <div class="cc-stats"><span>👥 <b>${n}</b> ${n === 1 ? "alumno" : "alumnos"}</span>${p ? `<span>📈 <b>${p.pct}%</b> del libro</span>` : ""}</div>
         ${p ? `<div class="bar" title="${p.pub} de ${p.total} contenidos publicados"><span style="--p:${p.pct}%"></span></div>
           <div class="cc-where">${p.now ? `Van en la unidad ${p.now.n}: ${esc(p.now.title || "")}` : "Aún no publicas contenidos del libro"}</div>` : ""}
         <div class="cc-actions">
-          <a class="btn btn-sm btn-call" href="envivo.html?grupo=${encodeURIComponent(g.id)}">📹 Iniciar llamada</a>
+          <a class="btn btn-sm btn-call" href="envivo.html?grupo=${encodeURIComponent(g.id)}" title="Iniciar llamada con ${esc(g.name)}">📹 Llamada</a>
           <span class="btn btn-sm">Abrir →</span>
         </div>
       </div>
@@ -143,9 +198,14 @@ function renderClass(id) {
   const b = bookOf(g), p = progressOf(g), list = students.filter(s => s.groupId === id);
   const act = list.filter(s => s.active);
   $("view-clase").style.setProperty("--bc", b?.color || "#16794a");
+  const sc = g.schedule;
   $("class-hero").innerHTML = `<div class="grow"><h1>${esc(g.name)}</h1>
+      <p class="hero-sched">${sc?.days?.length ? `🗓️ ${esc(schedText(sc))} <b>${esc(nextText(sc))}</b>` : `<button type="button" class="link-btn" data-gear>🗓️ Agregar horario</button>`}</p>
       <p>${plural(act.length, "alumno", "alumnos")} · ${b ? "📖 " + esc(b.title) : "sin libro"}${p ? ` · ${p.pct}% del libro` : ""}</p></div>
-    <a class="btn btn-call" href="envivo.html?grupo=${encodeURIComponent(g.id)}">📹 Iniciar llamada</a>`;
+    <div class="hero-icons">
+      <a class="icon-round call" href="envivo.html?grupo=${encodeURIComponent(g.id)}" title="Iniciar llamada" aria-label="Iniciar llamada">📹</a>
+      <button type="button" class="icon-round" data-gear title="Ajustes de la clase" aria-label="Ajustes de la clase">⚙️</button>
+    </div>`;
 
   // Libro y avance
   $("c-book-link").href = `libros.html?grupo=${encodeURIComponent(g.id)}`;
@@ -159,16 +219,16 @@ function renderClass(id) {
 
   // Alumnos
   $("c-add-students").href = `#alumnos/${encodeURIComponent(g.id)}`;
-  $("c-students").innerHTML = list.length ? `<div class="mini-list">${list.sort((a, b) => (b.active - a.active) || sortEs(a.displayName, b.displayName)).map(s => `
-      <div class="mini-row ${s.active ? "" : "off"}"><div class="grow"><strong>${esc(s.displayName)}</strong>
-        <div class="meta mono">${esc(s.username)}${s.active ? "" : " · desactivada"}</div></div></div>`).join("")}</div>
-      <p style="margin:.6em 0 0"><a href="#alumnos/${encodeURIComponent(g.id)}">Administrar alumnos (contraseñas, mover, desactivar) →</a></p>`
-    : `<p class="muted">Esta clase aún no tiene alumnos.</p>`;
-
-  // Clase
-  $("c-name").value = g.name;
-  $("c-delete").disabled = list.length > 0;
-  $("c-del-note").textContent = list.length ? "Para eliminarla, primero mueve a sus alumnos a otra clase (en Alumnos)." : "";
+  const drawStudents = () => {
+    $("c-students").innerHTML = list.length ? `<div class="mini-list">${list.sort((a, b) => (b.active - a.active) || sortEs(a.displayName, b.displayName)).map(s => `
+      <div class="mini-row st-row ${s.active ? "" : "off"}">${studentCircle(s)}
+        <div class="grow"><strong>${esc(s.displayName)}</strong><div class="meta mono">${esc(s.username)}${s.active ? "" : " · desactivada"}</div></div>
+        <button type="button" class="icon-round sm" data-msg="${s.id}" title="Mensaje privado" aria-label="Mensaje privado a ${esc(s.displayName)}">💬${unreadBadge(s.id)}</button>
+        <button type="button" class="icon-round sm" data-menu="${s.id}" title="Opciones" aria-label="Opciones de ${esc(s.displayName)}" aria-haspopup="menu">⋯</button>
+      </div>`).join("")}</div>` : `<p class="muted">Esta clase aún no tiene alumnos.</p>`;
+  };
+  drawStudents();
+  loadAvatars().then(() => { if (current?.id === id) drawStudents(); });
 
   renderClassExams(g, act);
 }
@@ -202,19 +262,151 @@ async function renderClassExams(g, act) {
   if (current?.id === g.id) box.innerHTML = `<div class="mini-list">${rows.join("")}</div>`;
 }
 
-$("c-rename").addEventListener("submit", async e => {
+// ---------- Ajustes de la clase (engrane): nombre, horario y eliminar ----------
+$("cs-days").innerHTML = WEEK.map(d => `<label><input type="checkbox" value="${d}"><span>${DAY[d]}</span></label>`).join("");
+$("view-clase").addEventListener("click", e => { if (e.target.closest("[data-gear]")) openClassSettings(); });
+function openClassSettings() {
+  const g = current;
+  if (!g) return;
+  const sc = g.schedule || {};
+  $("cs-name").value = g.name;
+  $("cs-days").querySelectorAll("input").forEach(i => (i.checked = (sc.days || []).includes(Number(i.value))));
+  $("cs-start").value = sc.start || "";
+  $("cs-end").value = sc.end || "";
+  $("cs-error").textContent = "";
+  const n = students.filter(s => s.groupId === g.id).length;
+  $("cs-delete").disabled = n > 0;
+  $("cs-del-note").textContent = n ? "Para eliminarla, primero mueve a sus alumnos a otra clase." : "";
+  $("class-dlg").showModal();
+}
+document.querySelectorAll("dialog [data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
+$("class-form").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "save") return;
   e.preventDefault();
-  const name = $("c-name").value.trim();
-  if (!current || !name || name === current.name) return;
-  await updateDoc(doc(db, "groups", current.id), { name });
-  loadAll();
+  const name = $("cs-name").value.trim();
+  const days = [...$("cs-days").querySelectorAll("input:checked")].map(i => Number(i.value));
+  const start = $("cs-start").value, end = $("cs-end").value;
+  if (!name) return;
+  if (days.length && !start) { $("cs-error").textContent = "Pon a qué hora empieza la clase."; return; }
+  if (start && end && toMin(end) <= toMin(start)) { $("cs-error").textContent = "La hora de término debe ser después de la de inicio."; return; }
+  try {
+    await updateDoc(doc(db, "groups", current.id), { name, schedule: days.length ? { days, start, end: end || "" } : deleteField() });
+    $("class-dlg").close();
+    await loadAll();
+  } catch (err) { console.error(err); $("cs-error").textContent = "No se pudo guardar (" + (err.code || err.message) + ")."; }
 });
-$("c-delete").onclick = async () => {
+$("cs-delete").onclick = async () => {
   if (!current || !confirm(`¿Eliminar la clase ${current.name}?`)) return;
   await deleteDoc(doc(db, "groups", current.id));
+  $("class-dlg").close();
   location.hash = "clases";
   loadAll();
 };
+
+// ---------- Cada alumno: mensaje y menú de opciones ----------
+const menu = document.createElement("div");
+menu.className = "pop-menu";
+menu.setAttribute("role", "menu");
+menu.hidden = true;
+document.body.append(menu);
+let menuFor = null;
+const closeMenu = () => { menu.hidden = true; menuFor = null; };
+document.addEventListener("click", e => {
+  const msg = e.target.closest("[data-msg]"), m = e.target.closest("[data-menu]");
+  if (msg) {
+    const s = students.find(x => x.id === msg.dataset.msg);
+    if (s) openThread({ sid: s.id, who: "t", title: s.displayName, subtitle: groupName(s.groupId) + " · " + s.username });
+    return;
+  }
+  if (m) {
+    e.stopPropagation();
+    if (menuFor === m.dataset.menu) return closeMenu();
+    const s = students.find(x => x.id === m.dataset.menu);
+    menuFor = s.id;
+    menu.innerHTML = `
+      <button role="menuitem" data-act="grades">📊 Ver sus calificaciones</button>
+      <button role="menuitem" data-act="password">🔑 Nueva contraseña</button>
+      <button role="menuitem" data-act="move">🔀 Mover a otra clase</button>
+      <button role="menuitem" data-act="toggle" class="${s.active ? "danger" : ""}">${s.active ? "⛔ Desactivar cuenta" : "✅ Activar cuenta"}</button>`;
+    menu.hidden = false;
+    const r = m.getBoundingClientRect();
+    const w = menu.offsetWidth;
+    menu.style.top = `${r.bottom + window.scrollY + 6}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + window.scrollX}px`;
+    menu.querySelector("button").focus();
+    return;
+  }
+  if (!e.target.closest(".pop-menu")) closeMenu();
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+menu.addEventListener("click", async e => {
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  const s = students.find(x => x.id === menuFor);
+  closeMenu();
+  if (!act || !s) return;
+  if (act === "grades") return showGrades(s);
+  if (act === "password") return resetPassword(s, $("c-students"));
+  if (act === "move") {
+    $("mv-title").textContent = `Mover a ${s.displayName}`;
+    $("mv-group").innerHTML = groups.map(g => `<option value="${g.id}" ${g.id === s.groupId ? "selected" : ""}>${esc(g.name)}</option>`).join("");
+    $("move-dlg").dataset.sid = s.id;
+    return $("move-dlg").showModal();
+  }
+  if (act === "toggle") {
+    if (s.active && !confirm(`¿Desactivar la cuenta de ${s.displayName}? Ya no podrá entrar.`)) return;
+    await updateDoc(doc(db, "users", s.id), { active: !s.active });
+    loadAll();
+  }
+});
+$("move-form").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault();
+  const sid = $("move-dlg").dataset.sid, to = $("mv-group").value;
+  const s = students.find(x => x.id === sid);
+  if (s && to && to !== s.groupId) await updateDoc(doc(db, "users", sid), { groupId: to });
+  $("move-dlg").close();
+  loadAll();
+});
+
+// Calificaciones de un alumno en todos sus exámenes y prácticas
+async function showGrades(s) {
+  $("gr-title").textContent = `📊 ${s.displayName}`;
+  $("gr-body").innerHTML = `<p class="muted">Cargando…</p>`;
+  $("grades-dlg").showModal();
+  try {
+    const at = await getDocs(query(collection(db, "attempts"), where("uid", "==", s.id)));
+    const mine = Object.fromEntries(at.docs.map(d => [d.data().examId, d.data()]));
+    const list = exams.filter(x => x.status !== "draft" && ((x.groupIds || []).includes(s.groupId) || mine[x.id]));
+    const rows = await Promise.all(list.map(async x => {
+      const a = mine[x.id];
+      let txt = `<span class="muted small">Sin presentar</span>`;
+      if (a) {
+        const key = (await getDoc(doc(db, "examKeys", x.id))).data() || {};
+        const r = gradeAttempt(x.questions || [], key.answers || {}, a.answers || {}, key.overrides?.[s.id] || {});
+        txt = `<span class="score">${r.total ? Math.round((r.points / r.total) * 100) : 0}%</span> <span class="muted small">${r.points}/${r.total}</span>`;
+      }
+      return `<div class="mini-row ${a ? "" : "off"}"><div class="grow"><strong>${x.mode === "exam" ? "📝" : "🎯"} ${esc(x.title)}</strong>
+        <div class="meta">${esc(x.unit || "")}</div></div>${txt}
+        <a class="btn btn-sm" href="profe-examenes.html?resultados=${encodeURIComponent(x.id)}">Ver</a></div>`;
+    }));
+    $("gr-body").innerHTML = rows.length ? `<div class="mini-list">${rows.join("")}</div>` : `<p class="muted">Todavía no hay exámenes ni prácticas para su clase.</p>`;
+  } catch (err) { console.error(err); $("gr-body").innerHTML = `<p class="error">No se pudieron cargar (${esc(err.code || err.message)}).</p>`; }
+}
+
+// ---------- Mensajes: todas las conversaciones ----------
+function renderThreads() {
+  const ids = new Set([...Object.keys(inbox), ...students.filter(s => s.active).map(s => s.id)]);
+  const rows = [...ids].map(id => ({ s: students.find(x => x.id === id), m: inbox[id] || {} })).filter(r => r.s)
+    .sort((a, b) => (b.m.unreadT || 0) - (a.m.unreadT || 0) || (b.m.lastAt || 0) - (a.m.lastAt || 0) || sortEs(a.s.displayName, b.s.displayName));
+  const withMsgs = rows.filter(r => r.m.lastAt), without = rows.filter(r => !r.m.lastAt);
+  const row = ({ s, m }) => `<div class="mini-row st-row">${studentCircle(s)}
+      <div class="grow"><strong>${esc(s.displayName)}</strong> <span class="muted small">· ${esc(groupName(s.groupId))}</span>
+        <div class="meta">${m.lastAt ? `${m.lastFrom === "t" ? "Tú: " : ""}${esc(m.lastText || "")} · ${fmtTime(m.lastAt)}` : "Sin mensajes"}</div></div>
+      <button type="button" class="icon-round sm" data-msg="${s.id}" aria-label="Abrir conversación con ${esc(s.displayName)}">💬${unreadBadge(s.id)}</button></div>`;
+  $("thread-list").innerHTML = (withMsgs.length ? withMsgs.map(row).join("") : `<p class="muted">Aún no tienes conversaciones. Escríbele a un alumno con 💬 desde su clase o aquí abajo.</p>`)
+    + (without.length ? `<details class="more-st"><summary>Escribir a otro alumno (${without.length})</summary>${without.map(row).join("")}</details>` : "");
+  if (!avatars) loadAvatars().then(() => { if (!$("view-mensajes").hidden) renderThreads(); });
+}
 
 // ---------- Mi perfil ----------
 let draft = null;
@@ -251,27 +443,32 @@ $("pf-file").onchange = async e => {
     draft.photo = data; draft.photoMode = "photo";
     document.querySelectorAll("[name=pf-mode]").forEach(r => (r.checked = r.value === "photo"));
     drawCircle();
-    $("pf-msg").textContent = "Foto lista: dale Guardar perfil.";
+    await saveProfile(); // la foto se guarda en cuanto la eliges
   } catch (err) { console.warn(err); $("pf-msg").textContent = "No se pudo abrir esa imagen."; }
 };
-$("pf-form").addEventListener("submit", async e => {
-  e.preventDefault();
-  const name = $("pf-name").value.trim().slice(0, 40);
-  if (!name) return;
-  const btn = e.target.querySelector("button.btn-primary");
+// Guarda y luego vuelve a leer tu perfil del servidor para confirmar que de verdad quedó
+async function saveProfile() {
+  const name = $("pf-name").value.trim().slice(0, 40) || myProfile.displayName || "Profe";
+  const btn = $("pf-form").querySelector("button.btn-primary");
   btn.disabled = true;
+  $("pf-msg").className = "ok-msg";
+  $("pf-msg").textContent = "Guardando…";
   try {
     const data = { displayName: name, photoMode: draft.photoMode, photo: draft.photo || deleteField() };
     await updateDoc(doc(db, "users", me.uid), data);
-    Object.assign(myProfile, { displayName: name, photoMode: draft.photoMode, photo: draft.photo || undefined });
+    const back = (await getDoc(doc(db, "users", me.uid))).data() || {};
+    if ((back.photo || "") !== (draft.photo || "") || back.displayName !== name) throw new Error("el servidor no conservó los cambios");
+    Object.assign(myProfile, { displayName: back.displayName, photoMode: back.photoMode, photo: back.photo });
     refreshTeacherNav(myProfile, me.uid);
     renderClasses();
     $("pf-msg").textContent = "✅ Perfil guardado.";
   } catch (err) {
     console.error(err);
+    $("pf-msg").className = "error";
     $("pf-msg").textContent = "No se pudo guardar (" + (err.code || err.message) + ").";
   } finally { btn.disabled = false; }
-});
+}
+$("pf-form").addEventListener("submit", e => { e.preventDefault(); saveProfile(); });
 $("pw-form").addEventListener("submit", async e => {
   e.preventDefault();
   const msg = $("pw-msg"), old = $("pw-old").value, nw = $("pw-new").value;
@@ -427,36 +624,35 @@ function renderStudents() {
 }
 
 // ---------- Cambiar la contraseña de un alumno (vía el Apps Script común de la escuela) ----------
-$("student-list").addEventListener("click", async e => {
+$("student-list").addEventListener("click", e => {
   const id = e.target.dataset.reset;
-  if (!id) return;
-  const s = students.find(x => x.id === id);
+  const s = id && students.find(x => x.id === id);
+  if (s) resetPassword(s, $("student-list"), e.target);
+});
+async function resetPassword(s, where, btn) {
   const pw = makePassword();
   if (!confirm(`¿Darle a ${s.displayName} una contraseña nueva? La anterior dejará de funcionar.`)) return;
-  const btn = e.target;
-  btn.disabled = true;
-  btn.textContent = "Cambiando…";
+  if (btn) { btn.disabled = true; btn.textContent = "Cambiando…"; }
   try {
     const cfg = (await getDoc(doc(db, "config", "sheets"))).data();
     if (!cfg?.url) throw new Error("Primero conecta el Apps Script de la escuela en 📝 Exámenes → Resultados → 📊 Google Sheets.");
     const res = await fetch(cfg.url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ key: cfg.key, action: "resetPassword", idToken: await auth.currentUser.getIdToken(), studentUid: id, newPassword: pw })
+      body: JSON.stringify({ key: cfg.key, action: "resetPassword", idToken: await auth.currentUser.getIdToken(), studentUid: s.id, newPassword: pw })
     });
     const out = await res.json();
     if (!out.ok) throw new Error(out.error || "Error en Apps Script");
-    showNewPassword(s, pw);
+    showNewPassword(s, pw, where);
   } catch (err) {
     console.error(err);
     alert(`No se pudo cambiar la contraseña.\n\n${err.message}`);
   } finally {
-    btn.disabled = false;
-    btn.textContent = "🔑 Contraseña";
+    if (btn) { btn.disabled = false; btn.textContent = "🔑 Contraseña"; }
   }
-});
+}
 
-function showNewPassword(s, pw) {
+function showNewPassword(s, pw, where = $("student-list")) {
   const box = document.createElement("div");
   box.className = "notice";
   box.innerHTML = `✅ Nueva contraseña de <strong>${esc(s.displayName)}</strong>: usuario <span class="mono">${esc(s.username)}</span> · contraseña <span class="mono"><strong>${esc(pw)}</strong></span>
@@ -466,7 +662,8 @@ function showNewPassword(s, pw) {
       Usuario: <span class="mono">${esc(s.username)}</span><br>Contraseña: <span class="mono">${esc(pw)}</span></div>`;
     window.print();
   };
-  $("student-list").before(box);
+  where.before(box);
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 $("student-list").addEventListener("change", async e => {

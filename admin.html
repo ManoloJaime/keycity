@@ -8,19 +8,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://keycity-afb7b-default-rtdb.firebaseio.com">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
+  <link rel="modulepreload" href="js/avatar.js?v=336389a9">
   <link rel="modulepreload" href="js/firebase-config.js?v=e90728d5">
   <link rel="modulepreload" href="js/firebase.js?v=81d3fda6">
+  <link rel="modulepreload" href="js/buzon.js?v=f50aa2d8">
   <link rel="modulepreload" href="js/grading.js?v=c8c985a1">
-  <link rel="modulepreload" href="js/avatar.js?v=336389a9">
-  <link rel="modulepreload" href="js/profe-nav.js?v=4b5564c8">
+  <link rel="modulepreload" href="js/profe-nav.js?v=3d5c0570">
   <!-- precarga:fin -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2362ecdc">
-  <link rel="stylesheet" href="css/profe.css?v=453f4fa9">
+  <link rel="stylesheet" href="css/style.css?v=3108a825">
+  <link rel="stylesheet" href="css/profe.css?v=326cb0b8">
 </head>
 <body>
   <header class="topbar">
@@ -57,17 +60,14 @@
             <div class="sec-head"><h2>👥 Alumnos</h2><a id="c-add-students" class="btn btn-sm btn-primary" href="#alumnos">+ Crear cuentas</a></div>
             <div id="c-students"></div>
           </div>
-          <div class="card">
-            <div class="sec-head"><h2>⚙️ Clase</h2></div>
-            <form id="c-rename" class="inline-form">
-              <input id="c-name" maxlength="40" aria-label="Nombre de la clase" required>
-              <button class="btn btn-sm">Renombrar</button>
-            </form>
-            <p class="muted small" id="c-del-note"></p>
-            <button id="c-delete" class="btn btn-danger btn-sm">Eliminar clase</button>
-          </div>
         </div>
       </div>
+    </section>
+
+    <!-- MENSAJES -->
+    <section id="view-mensajes" class="view" hidden>
+      <div class="home-head"><div><h1>Mensajes</h1><p class="muted">Tus conversaciones privadas con cada alumno.</p></div></div>
+      <div class="card"><div id="thread-list" class="mini-list"><p class="muted">Cargando…</p></div></div>
     </section>
 
     <!-- MI PERFIL -->
@@ -162,7 +162,48 @@
     </section>
   </main>
 
+  <!-- Ajustes de la clase (engrane) -->
+  <dialog id="class-dlg" class="kc-dlg">
+    <form id="class-form" method="dialog">
+      <h2>⚙️ Ajustes de la clase</h2>
+      <label>Nombre <input id="cs-name" maxlength="40" required></label>
+      <fieldset><legend>Horario</legend>
+        <div id="cs-days" class="day-pick"></div>
+        <div class="row">
+          <label>Empieza <input id="cs-start" type="time" step="300"></label>
+          <label>Termina <input id="cs-end" type="time" step="300"></label>
+        </div>
+        <p class="muted small">Deja los días sin marcar si esta clase no tiene horario fijo.</p>
+      </fieldset>
+      <p id="cs-error" class="error"></p>
+      <div class="actions dlg-actions">
+        <button id="cs-delete" type="button" class="btn btn-danger btn-sm">Eliminar clase</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-primary" value="save">Guardar</button>
+      </div>
+      <p id="cs-del-note" class="muted small"></p>
+    </form>
+  </dialog>
+
+  <!-- Mover a un alumno de clase -->
+  <dialog id="move-dlg" class="kc-dlg">
+    <form id="move-form" method="dialog">
+      <h2 id="mv-title">Mover a otra clase</h2>
+      <label>Clase nueva <select id="mv-group"></select></label>
+      <div class="actions dlg-actions"><span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-primary" value="save">Mover</button></div>
+    </form>
+  </dialog>
+
+  <!-- Calificaciones de un alumno -->
+  <dialog id="grades-dlg" class="kc-dlg">
+    <div class="dlg-head"><h2 id="gr-title">Calificaciones</h2><button type="button" class="th-close" data-close aria-label="Cerrar">✕</button></div>
+    <div id="gr-body"></div>
+  </dialog>
+
   <div id="print-area"></div>
-  <script type="module" src="js/admin.js?v=781c741a"></script>
+  <script type="module" src="js/admin.js?v=b096d586"></script>
 </body>
 </html>

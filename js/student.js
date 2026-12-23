@@ -57,7 +57,7 @@ if (!profile.groupId) {
 }
 
 // ---------- Pintar ----------
-const matches = it => !term || `${it.title} ${it.description ?? ""}`.toLowerCase().includes(term);
+function matches(it) { return !term || `${it.title} ${it.description ?? ""}`.toLowerCase().includes(term); }
 
 function card(it, kind) {
   const t = TYPES[it.type] ?? TYPES.link;

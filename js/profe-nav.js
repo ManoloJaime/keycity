@@ -13,6 +13,7 @@ const MAIN = [
   { id: "plaza", icon: "🏙️", label: "La Plaza", href: "plaza.html" }
 ];
 const TOOLS = [
+  { id: "mensajes", icon: "💬", label: "Mensajes", href: "admin.html#mensajes" },
   { id: "libros", icon: "📖", label: "Libros", href: "libros.html" },
   { id: "examenes", icon: "📝", label: "Exámenes", href: "profe-examenes.html" },
   { id: "alumnos", icon: "👥", label: "Alumnos", href: "admin.html#alumnos" },
@@ -34,12 +35,16 @@ export async function fetchLook(uid) {
   setPref(lookKey(uid), JSON.stringify(data));
   return data;
 }
+// Círculo con la cara de un personaje (look y color como en La Tienda)
+export function lookCircle(look = {}, color = "#1fa2ff", size = 40, teacher = false) {
+  return `<span class="pfp pfp-avatar" style="--s:${size}px;--c:${esc(color)}"><span class="pfp-fig">${avatarHtml(look, teacher, 0)}</span></span>`;
+}
 // Círculo con la foto, o con la cara del personaje si no hay foto (o si elegiste el personaje)
 export function avatarCircle(profile, uid, size = 44) {
   const usePhoto = profile.photoMode !== "avatar" && profile.photo;
   if (usePhoto) return `<span class="pfp" style="--s:${size}px"><img src="${esc(profile.photo)}" alt=""></span>`;
   const d = cachedLook(uid) || { look: {}, color: defaultColor(uid) };
-  return `<span class="pfp pfp-avatar" style="--s:${size}px;--c:${esc(d.color)}"><span class="pfp-fig">${avatarHtml(d.look, true, 0)}</span></span>`;
+  return lookCircle(d.look, d.color, size, true);
 }
 
 // ---------- La barra ----------
@@ -49,7 +54,7 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
   if (pref("tnav") === "1") document.body.classList.add("tnav-collapsed");
 
   const link = it => `<a class="tnav-item ${it.id === active ? "here" : ""}" href="${it.href}" title="${it.label}"
-      ${it.id === active ? 'aria-current="page"' : ""}><span class="tnav-ic" aria-hidden="true">${it.icon}</span><span class="tnav-tx">${it.label}</span></a>`;
+      ${it.id === active ? 'aria-current="page"' : ""}><span class="tnav-ic" aria-hidden="true">${it.icon}</span><span class="tnav-tx">${it.label}</span>${it.id === "mensajes" ? '<span class="tnav-badge" id="tnav-unread" hidden></span>' : ""}</a>`;
   const nav = document.createElement("aside");
   nav.className = "tnav";
   nav.id = "tnav";
@@ -102,6 +107,15 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
   document.addEventListener("keydown", e => { if (e.key === "Escape") setOpen(false); });
   nav.querySelector(".tnav-out").onclick = () => onLogout();
   syncFold();
+
+  // Mensajes sin leer de tus alumnos (en segundo plano)
+  const idle0 = window.requestIdleCallback || (fn => setTimeout(fn, 500));
+  idle0(() => import("./buzon.js").then(m => m.watchTeacherInbox(all => {
+    const n = Object.values(all).reduce((a, x) => a + (Number(x?.unreadT) || 0), 0);
+    const b = $("tnav-unread");
+    if (b) { b.hidden = !n; b.textContent = n > 99 ? "99+" : n; }
+    document.dispatchEvent(new CustomEvent("kc-inbox", { detail: all }));
+  })).catch(e => console.warn(e)));
 
   // Personaje al día (si se usa en el círculo)
   if (!(profile.photoMode !== "avatar" && profile.photo)) {

@@ -24,3 +24,32 @@ if (profile?.role === "student" && profile.active === true) {
       : "Hay clases en vivo"} · Entrar`;
   });
 }
+
+// Buzón privado con el profe: botón 📬 arriba (con cuántos mensajes nuevos hay) y un aviso amarillo
+if (profile?.role === "student" && profile.active === true) {
+  const { openThread, watchStudentInbox } = await import("./buzon.js");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn btn-ghost btn-sm inbox-btn";
+  btn.innerHTML = `📬 <span class="inbox-tx">Mensajes</span><span class="dot-badge" hidden></span>`;
+  btn.title = "Mensajes con tu profe";
+  const who = document.querySelector(".topbar .who");
+  who?.prepend(btn);
+  const nav = document.querySelector("nav.districts");
+  const banner = document.createElement("button");
+  banner.type = "button";
+  banner.className = "inbox-banner";
+  banner.hidden = true;
+  nav?.after(banner);
+  const open = () => openThread({ sid: user.uid, who: "s", title: "Mensajes con tu profe", subtitle: "Solo tú y tu profe ven esta conversación" });
+  btn.onclick = open;
+  banner.onclick = open;
+  watchStudentInbox(user.uid, meta => {
+    const n = Number(meta.unreadS) || 0;
+    const b = btn.querySelector(".dot-badge");
+    b.hidden = !n;
+    b.textContent = n > 9 ? "9+" : n;
+    banner.hidden = !n;
+    banner.innerHTML = `📬 Tu profe te escribió${n > 1 ? ` (${n} mensajes nuevos)` : ""} · Ver mensaje`;
+  });
+}

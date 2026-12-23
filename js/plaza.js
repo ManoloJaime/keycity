@@ -4,7 +4,7 @@ import {
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=4b5564c8";
+import { mountTeacherNav } from "./profe-nav.js?v=3d5c0570";
 import { avatarHtml, swapAvatar, warmAvatar, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=336389a9";
 import { watchFocus } from "./foco.js?v=018af87c";
 
