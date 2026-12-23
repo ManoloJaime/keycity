@@ -1,8 +1,8 @@
 import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d3fda6";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=0f90f7f3";
-import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=4fe8a418";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=9a2f75c2";
+import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=2c34896f";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
 const isT = profile.role === "teacher";
@@ -85,8 +85,10 @@ if (isT) {
 const pref = k => { try { return localStorage.getItem("kc-" + k) || ""; } catch (e) { return ""; } };
 const setPref = (k, v) => { try { localStorage.setItem("kc-" + k, v); } catch (e) { /* sin almacenamiento */ } };
 const audioC = mic => ({ ...(mic ? { deviceId: { exact: mic } } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+// El profe captura en 720p (se ve nítido en el escenario grande); cada envío se reduce según el tamaño
+// de la llamada. Los alumnos, en 640×360: se ven en recuadros chicos y así cuidan su internet.
 const videoC = cam => ({ ...(cam ? { deviceId: { exact: cam } } : { facingMode: "user" }),
-  width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 } });
+  width: { ideal: isT ? 1280 : 640 }, height: { ideal: isT ? 720 : 360 }, frameRate: { ideal: 15, max: 20 } });
 
 // Pide cámara y micrófono con los dispositivos guardados; si alguno ya no existe, usa el predeterminado
 async function getMedia() {

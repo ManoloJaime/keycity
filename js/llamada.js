@@ -202,18 +202,28 @@ function meshTransport({ id, me, teacher, stream, hooks, infos, isLeft }) {
   }
 
   // ---------- Calidad según quién ve a quién ----------
-  // Tu cámara se captura en 640×360; aquí se decide qué tanto se reduce para cada persona.
+  // Los alumnos capturan en 640×360 y el profe en 1280×720; aquí se decide qué tanto se reduce para cada persona.
   //  · Profe → todos: buena calidad.
   //  · Alumno → profe: calidad media (el profe necesita ver bien a cada alumno).
   //  · Alumno → compañeros: miniatura, salvo cuando está hablando.
   //  · Si tu página está oculta (otra pestaña o app), no se manda video.
   let speaking = false, sharing = false;
+  // Cuánto reducir tu cámara para llegar a cierta altura (si tu cámara es más chica, no se reduce)
+  const scaleTo = h => {
+    const src = stream?.getVideoTracks()[0]?.getSettings?.().height || 360;
+    return Math.max(1, src / h);
+  };
   const tierFor = uid => {
     const n = peers.size + 1;
     // Pantalla compartida: resolución completa (para leer texto), pocos cuadros por segundo
     if (sharing) return { scale: 1, fps: 10, br: n <= 4 ? 1200000 : n <= 8 ? 800000 : 550000 };
     const toTeacher = !!infos.get(uid)?.teacher;
-    if (teacher) return { scale: 1, fps: 15, br: n <= 4 ? 600000 : n <= 8 ? 400000 : 280000 };
+    // El profe captura en 720p: completo en llamadas chicas; en grupos se baja a 480p o 360p
+    // (lo que pesa su internet de subida es una copia por alumno)
+    if (teacher) {
+      const s = scaleTo(n <= 3 ? 720 : n <= 4 ? 480 : 360);
+      return { scale: s, fps: 15, br: n <= 3 ? 1200000 : n <= 4 ? 800000 : n <= 8 ? 400000 : 280000 };
+    }
     if (n <= 3) return { scale: 1, fps: 15, br: 450000 };              // llamada 1 a 1 o de tres
     if (toTeacher) return { scale: 1.5, fps: 15, br: 300000 };          // 427×240
     if (speaking) return { scale: 2, fps: 15, br: 220000 };             // 320×180
@@ -328,7 +338,7 @@ function meshTransport({ id, me, teacher, stream, hooks, infos, isLeft }) {
 // Publicas tu audio y tu video (en 2 tamaños: f = completo, h = mitad) y pides los de los demás.
 // Cada quien escoge qué tamaño recibe de cada persona.
 // =====================================================================
-// Chrome solo manda 2 tamaños con una cámara de 640×360, así que se usan dos: f (completo) y h (mitad)
+// Dos tamaños: f (completo) y h (mitad). Alumnos: 640×360 y 320×180; profe: 1280×720 y 640×360.
 const LAYERS = [
   { rid: "f", scaleResolutionDownBy: 1, maxBitrate: 450000, maxFramerate: 15 },
   { rid: "h", scaleResolutionDownBy: 2, maxBitrate: 160000, maxFramerate: 12 }
@@ -465,7 +475,8 @@ async function sfuTransport({ id, me, teacher, stream, hooks, infos, isLeft, set
       else Object.assign(e, {
         // Nadie pide tu video completo si eres alumno en un grupo grande: no se manda
         active: on && !(i === 0 && !teacher && n > 4),
-        maxBitrate: i === 0 && teacher ? 700000 : l.maxBitrate, maxFramerate: l.maxFramerate
+        // El profe manda 720p (completo) y 360p (mitad)
+        maxBitrate: teacher ? (i === 0 ? 1200000 : 400000) : l.maxBitrate, maxFramerate: l.maxFramerate
       });
     });
     prm.degradationPreference = sharing ? "maintain-resolution" : "balanced";

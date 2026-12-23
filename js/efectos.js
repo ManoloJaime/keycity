@@ -86,7 +86,14 @@ export async function videoPipeline(rawTrack, opts = {}) {
   await video.play().catch(() => {});
 
   const out = canvas(W, H), ctx = out.getContext("2d");
-  const hw = Math.round(W / 2), hh = Math.round(H / 2);
+  // El fondo borroso y la silueta se trabajan en chico (la mitad, o la cuarta parte en 720p):
+  // como van borrosos, no se nota y cuesta mucho menos
+  const k = W > 960 ? 4 : 2;
+  const hw = Math.round(W / k), hh = Math.round(H / k);
+  // La silueta se calcula sobre una copia chica del cuadro (el modelo trabaja a 256 px de todos modos)
+  const segIn = document.createElement("canvas");
+  segIn.width = 320; segIn.height = Math.round(320 * H / W);
+  const segx = segIn.getContext("2d");
   const bg = canvas(hw, hh), bgx = bg.getContext("2d");           // fondo borroso (a media resolución)
   let maskA = canvas(hw, hh), maskB = canvas(hw, hh);               // silueta suavizada en el tiempo
   const soft = canvas(hw, hh), softx = soft.getContext("2d");        // silueta con bordes difuminados
@@ -104,7 +111,7 @@ export async function videoPipeline(rawTrack, opts = {}) {
     [maskA, maskB] = [maskB, maskA];
     // 2) Bordes suaves
     softx.globalCompositeOperation = "copy";
-    if (CAN_FILTER) { softx.filter = "blur(3px)"; softx.drawImage(maskA, 0, 0); softx.filter = "none"; }
+    if (CAN_FILTER) { softx.filter = `blur(${6 / k}px)`; softx.drawImage(maskA, 0, 0); softx.filter = "none"; }
     else softx.drawImage(stepBlur(maskA, hw, hh, 1, poolMask), 0, 0, hw, hh);
     haveMask = true;
   }
@@ -114,7 +121,7 @@ export async function videoPipeline(rawTrack, opts = {}) {
     ctx.imageSmoothingQuality = "high";
     if (withMask && haveMask) {
       // 3) Fondo borroso
-      if (CAN_FILTER) { bgx.filter = "blur(10px)"; bgx.drawImage(frame, -12, -12, hw + 24, hh + 24); bgx.filter = "none"; }
+      if (CAN_FILTER) { bgx.filter = `blur(${20 / k}px)`; bgx.drawImage(frame, -24 / k, -24 / k, hw + 48 / k, hh + 48 / k); bgx.filter = "none"; }
       else bgx.drawImage(stepBlur(frame, W, H, 4, pool), 0, 0, hw, hh);
       // 4) Persona nítida encima del fondo borroso
       ctx.globalCompositeOperation = "copy";
@@ -138,7 +145,7 @@ export async function videoPipeline(rawTrack, opts = {}) {
     seg = new window.SelfieSegmentation({ locateFile: f => SS + f });
     // En computadora, el modelo preciso; en celular, el rápido
     seg.setOptions({ modelSelection: IS_PHONE ? 1 : 0 });
-    seg.onResults(r => { updateMask(r.segmentationMask); compose(r.image, true); });
+    seg.onResults(r => { updateMask(r.segmentationMask); compose(video, true); });
     await seg.initialize();
   }
 
@@ -155,7 +162,10 @@ export async function videoPipeline(rawTrack, opts = {}) {
         if (!busy && now - lastSeg >= SEG_MS) {
           busy = true;
           lastSeg = now;
-          try { await seg.send({ image: video }); } catch (e) { /* cuadro perdido */ }
+          try {
+            segx.drawImage(video, 0, 0, segIn.width, segIn.height);
+            await seg.send({ image: segIn });
+          } catch (e) { /* cuadro perdido */ }
           busy = false;
         } else if (!busy) compose(video, true);
       }
