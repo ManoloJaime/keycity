@@ -4,7 +4,7 @@ import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, query, where, writeBatch, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=3d5c0570";
+import { mountTeacherNav } from "./profe-nav.js?v=ccaa1177";
 import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=c8c985a1";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");

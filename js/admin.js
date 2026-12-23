@@ -1,5 +1,5 @@
 import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d3fda6";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=3d5c0570";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=ccaa1177";
 import { openThread, rtdb, fmtTime } from "./buzon.js?v=f50aa2d8";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -33,8 +33,8 @@ const sortEs = (a, b) => String(a).localeCompare(String(b), "es", { numeric: tru
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // ---------- Vistas: #clases · #clase/<id> · #perfil · #alumnos[/<grupo>] · #extras ----------
-const VIEWS = ["clases", "clase", "perfil", "alumnos", "extras", "mensajes"];
-const SUB = { clases: "Mis clases", clase: "Mis clases", perfil: "Mi perfil", alumnos: "Alumnos", extras: "Extras", mensajes: "Mensajes" };
+const VIEWS = ["clases", "clase", "horario", "perfil", "alumnos", "extras", "mensajes"];
+const SUB = { clases: "Mis clases", clase: "Mis clases", horario: "Horario", perfil: "Mi perfil", alumnos: "Alumnos", extras: "Extras", mensajes: "Mensajes" };
 function route() {
   let [view, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (!VIEWS.includes(view)) view = "clases";
@@ -44,6 +44,7 @@ function route() {
   if (view === "clase") renderClass(arg);
   if (view === "perfil") renderProfile();
   if (view === "mensajes") renderThreads();
+  if (view === "horario") renderCalendar();
   if (view === "alumnos" && arg && groups.some(g => g.id === arg)) {
     $("new-group").value = arg; $("filter-group").value = arg; renderStudents();
   }
@@ -95,28 +96,54 @@ function progressOf(g) {
 const bookOf = g => books.find(b => b.id === g.bookId);
 const studentsOf = id => students.filter(s => s.groupId === id && s.active);
 
-// ---------- Horario: { days: [0-6] (0 = domingo), start: "10:00", end: "11:00" } ----------
+// ---------- Horario ----------
+// schedule = { days: [0-6] (0 = domingo), start: "10:00", dur: 60 (min), end: "11:00",
+//              limited: true/false, from: "2027-01-08", to: "2027-06-30", off: [{ date: "2027-03-21", note: "Feriado" }] }
 const DAY = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const DAY_LONG = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MONTH = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const MONTH_LONG = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // la semana empieza en lunes
 const listEs = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " y " + a.at(-1);
 const toMin = t => { const [h, m] = String(t || "").split(":").map(Number); return Number.isFinite(h) ? h * 60 + (m || 0) : null; };
+const fromMin = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseYmd = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDate = s => { const d = parseYmd(s); return `${d.getDate()} ${MONTH[d.getMonth()]}`; };
+const durOf = sc => Number(sc?.dur) || (toMin(sc?.end) != null && toMin(sc?.start) != null ? toMin(sc.end) - toMin(sc.start) : 60);
+const endOf = sc => sc?.start ? fromMin(toMin(sc.start) + durOf(sc)) : "";
+// ¿Hay clase ese día? → { on: true } · { off: "Feriado" } (día sin clase) · null (no toca)
+function occurs(sc, date) {
+  if (!sc?.days?.length || !sc.days.includes(date.getDay())) return null;
+  const k = ymd(date);
+  if (sc.limited && ((sc.from && k < sc.from) || (sc.to && k > sc.to))) return null;
+  const off = (sc.off || []).find(o => o.date === k);
+  return off ? { off: off.note || "Sin clase" } : { on: true };
+}
 function schedText(sc) {
   if (!sc?.days?.length) return "";
   const days = WEEK.filter(d => sc.days.includes(d)).map(d => DAY[d]);
-  return `${listEs(days)}${sc.start ? " · " + sc.start + (sc.end ? "–" + sc.end : "") : ""}`;
+  const range = sc.limited && (sc.from || sc.to) ? ` · ${sc.from ? fmtDate(sc.from) : "…"} al ${sc.to ? fmtDate(sc.to) : "…"}` : "";
+  return `${listEs(days)}${sc.start ? " · " + sc.start + "–" + endOf(sc) : ""}${range}`;
 }
-// "En clase ahora", "Hoy 10:00" o "Próxima: Mié 10:00"
+// "En clase ahora", "Hoy 10:00", "Próxima: Mié 10:00", "Empieza el 8 ene" o "Terminó"
 function nextText(sc) {
   if (!sc?.days?.length) return "";
-  const now = new Date(), today = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
-  const st = toMin(sc.start), en = toMin(sc.end) ?? (st != null ? st + 60 : null);
-  if (sc.days.includes(today) && st != null) {
+  const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+  if (sc.limited && sc.to && ymd(now) > sc.to) return "Terminó";
+  const st = toMin(sc.start), en = st != null ? st + durOf(sc) : null;
+  const today = occurs(sc, now);
+  if (today?.on && st != null) {
     if (mins >= st && mins < en) return "🟢 En clase ahora";
     if (mins < st) return `Hoy ${sc.start}`;
   }
-  for (let k = 1; k <= 7; k++) {
-    const d = (today + k) % 7;
-    if (sc.days.includes(d)) return `Próxima: ${k === 1 ? "mañana" : DAY[d]}${sc.start ? " " + sc.start : ""}`;
+  for (let k = 1; k <= 400; k++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
+    if (sc.limited && sc.to && ymd(d) > sc.to) return "Terminó";
+    if (occurs(sc, d)?.on) {
+      if (sc.limited && sc.from && ymd(now) < sc.from) return `Empieza el ${fmtDate(ymd(d))}`;
+      return `Próxima: ${k === 1 ? "mañana" : k < 7 ? DAY[d.getDay()] : fmtDate(ymd(d))}${sc.start ? " " + sc.start : ""}`;
+    }
   }
   return "";
 }
@@ -272,7 +299,14 @@ function openClassSettings() {
   $("cs-name").value = g.name;
   $("cs-days").querySelectorAll("input").forEach(i => (i.checked = (sc.days || []).includes(Number(i.value))));
   $("cs-start").value = sc.start || "";
-  $("cs-end").value = sc.end || "";
+  setDur(sc.days?.length ? durOf(sc) : 60);
+  $("cs-limited").checked = !!sc.limited;
+  $("cs-limits").hidden = !sc.limited;
+  $("cs-from").value = sc.from || "";
+  $("cs-to").value = sc.to || "";
+  offDraft = [...(sc.off || [])];
+  drawOff();
+  showEnds();
   $("cs-error").textContent = "";
   const n = students.filter(s => s.groupId === g.id).length;
   $("cs-delete").disabled = n > 0;
@@ -280,17 +314,53 @@ function openClassSettings() {
   $("class-dlg").showModal();
 }
 document.querySelectorAll("dialog [data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
+// Duración (si es un valor que no está en la lista, se agrega)
+function setDur(m) {
+  const sel = $("cs-dur");
+  if (![...sel.options].some(o => Number(o.value) === m)) sel.add(new Option(`${m} min`, m));
+  sel.value = String(m);
+}
+const showEnds = () => {
+  const st = $("cs-start").value;
+  $("cs-ends").textContent = st ? `Termina a las ${fromMin(toMin(st) + Number($("cs-dur").value))}.` : "";
+};
+$("cs-start").oninput = showEnds;
+$("cs-dur").onchange = showEnds;
+$("cs-limited").onchange = e => {
+  $("cs-limits").hidden = !e.target.checked;
+  if (e.target.checked && !$("cs-from").value) $("cs-from").value = ymd(new Date());
+};
+// Días sin clase
+let offDraft = [];
+function drawOff() {
+  offDraft.sort((a, b) => a.date.localeCompare(b.date));
+  $("cs-off-list").innerHTML = offDraft.map((o, i) => `<span class="off-chip">🚫 ${esc(DAY[parseYmd(o.date).getDay()])} ${esc(fmtDate(o.date))}${o.note ? " · " + esc(o.note) : ""}
+    <button type="button" data-off="${i}" aria-label="Quitar">×</button></span>`).join("") || `<span class="muted small">Ninguno.</span>`;
+}
+$("cs-off-btn").onclick = () => {
+  const date = $("cs-off-date").value;
+  if (!date) return $("cs-off-date").focus();
+  if (!offDraft.some(o => o.date === date)) offDraft.push({ date, note: $("cs-off-note").value.trim().slice(0, 40) });
+  $("cs-off-date").value = ""; $("cs-off-note").value = "";
+  drawOff();
+};
+$("cs-off-list").addEventListener("click", e => { const i = e.target.dataset.off; if (i !== undefined) { offDraft.splice(Number(i), 1); drawOff(); } });
 $("class-form").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
   const name = $("cs-name").value.trim();
   const days = [...$("cs-days").querySelectorAll("input:checked")].map(i => Number(i.value));
-  const start = $("cs-start").value, end = $("cs-end").value;
+  const start = $("cs-start").value, dur = Number($("cs-dur").value) || 60;
+  const limited = $("cs-limited").checked, from = $("cs-from").value, to = $("cs-to").value;
   if (!name) return;
   if (days.length && !start) { $("cs-error").textContent = "Pon a qué hora empieza la clase."; return; }
-  if (start && end && toMin(end) <= toMin(start)) { $("cs-error").textContent = "La hora de término debe ser después de la de inicio."; return; }
+  if (limited && (!from || !to)) { $("cs-error").textContent = "Elige desde qué día y hasta qué día hay clase."; return; }
+  if (limited && to < from) { $("cs-error").textContent = "La fecha final debe ser después de la inicial."; return; }
+  const schedule = { days, start, dur, end: fromMin(toMin(start) + dur), limited };
+  if (limited) Object.assign(schedule, { from, to, off: offDraft.filter(o => o.date >= from && o.date <= to) });
+  else if (offDraft.length) schedule.off = offDraft;
   try {
-    await updateDoc(doc(db, "groups", current.id), { name, schedule: days.length ? { days, start, end: end || "" } : deleteField() });
+    await updateDoc(doc(db, "groups", current.id), { name, schedule: days.length ? schedule : deleteField() });
     $("class-dlg").close();
     await loadAll();
   } catch (err) { console.error(err); $("cs-error").textContent = "No se pudo guardar (" + (err.code || err.message) + ")."; }
@@ -392,6 +462,89 @@ async function showGrades(s) {
     $("gr-body").innerHTML = rows.length ? `<div class="mini-list">${rows.join("")}</div>` : `<p class="muted">Todavía no hay exámenes ni prácticas para su clase.</p>`;
   } catch (err) { console.error(err); $("gr-body").innerHTML = `<p class="error">No se pudieron cargar (${esc(err.code || err.message)}).</p>`; }
 }
+
+// ---------- Horario: calendario de tus clases (semana o mes) ----------
+let calView = "week", calDate = new Date();
+const startOfWeek = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const scheduled = () => groups.filter(g => g.schedule?.days?.length && g.schedule.start);
+const colorOf = g => bookOf(g)?.color || "#16794a";
+// Clases de un día: [{ g, st, en, off }]
+const eventsOn = d => scheduled().map(g => {
+  const o = occurs(g.schedule, d);
+  return o && { g, st: toMin(g.schedule.start), en: toMin(g.schedule.start) + durOf(g.schedule), off: o.off || null };
+}).filter(Boolean).sort((a, b) => a.st - b.st);
+
+document.querySelectorAll("[data-calview]").forEach(b => (b.onclick = () => {
+  calView = b.dataset.calview;
+  document.querySelectorAll("[data-calview]").forEach(x => x.classList.toggle("on", x === b));
+  renderCalendar();
+}));
+$("cal-prev").onclick = () => { calDate = calView === "week" ? addDays(calDate, -7) : new Date(calDate.getFullYear(), calDate.getMonth() - 1, 1); renderCalendar(); };
+$("cal-next").onclick = () => { calDate = calView === "week" ? addDays(calDate, 7) : new Date(calDate.getFullYear(), calDate.getMonth() + 1, 1); renderCalendar(); };
+$("cal-today").onclick = () => { calDate = new Date(); renderCalendar(); };
+$("cal").addEventListener("click", e => { const c = e.target.closest("[data-cls]"); if (c) location.hash = "clase/" + c.dataset.cls; });
+
+function renderCalendar() {
+  const list = scheduled();
+  $("cal-empty").hidden = !!list.length;
+  const today = ymd(new Date());
+  if (calView === "week") {
+    const w0 = startOfWeek(calDate), days = [...Array(7)].map((_, i) => addDays(w0, i)), w6 = days[6];
+    $("cal-title").textContent = w0.getMonth() === w6.getMonth()
+      ? `${w0.getDate()} al ${w6.getDate()} de ${MONTH_LONG[w0.getMonth()]} ${w0.getFullYear()}`
+      : `${w0.getDate()} ${MONTH[w0.getMonth()]} al ${w6.getDate()} ${MONTH[w6.getMonth()]} ${w6.getFullYear()}`;
+    const evs = days.map(eventsOn);
+    const all = evs.flat();
+    // Horas visibles: de la clase más temprana a la más tarde (mínimo 8:00 a 15:00)
+    let lo = Math.min(8 * 60, ...all.map(e => e.st)), hi = Math.max(15 * 60, ...all.map(e => e.en));
+    lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
+    const H = 52, px = m => ((m - lo) / 60) * H;
+    const total = evs.reduce((a, l) => a + l.filter(e => !e.off).length, 0);
+    $("cal-sub").textContent = `${plural(total, "clase", "clases")} esta semana.`;
+    const hours = [];
+    for (let m = lo; m < hi; m += 60) hours.push(m);
+    const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    $("cal").className = "cal cal-week";
+    $("cal").innerHTML = `
+      <div class="cw-head"><span></span>${days.map(d => `<span class="${ymd(d) === today ? "today" : ""}">${DAY[d.getDay()]} <b>${d.getDate()}</b></span>`).join("")}</div>
+      <div class="cw-body" style="height:${px(hi)}px">
+        <div class="cw-hours">${hours.map(m => `<span style="top:${px(m)}px">${fromMin(m)}</span>`).join("")}</div>
+        ${days.map((d, i) => {
+          const es = evs[i];
+          // Clases que se enciman: se reparten el ancho
+          const cols = es.map(e => es.filter(x => x.st < e.en && x.en > e.st));
+          return `<div class="cw-day ${ymd(d) === today ? "today" : ""}">
+            ${hours.map(m => `<i style="top:${px(m)}px"></i>`).join("")}
+            ${es.map((e, k) => {
+              const n = cols[k].length, pos = cols[k].indexOf(e);
+              return `<button type="button" class="cw-ev ${e.off ? "off" : ""}" data-cls="${e.g.id}" style="--bc:${esc(colorOf(e.g))};top:${px(e.st)}px;height:${Math.max(px(e.en) - px(e.st) - 2, 22)}px;left:calc(${(pos / n) * 100}% + 2px);width:calc(${100 / n}% - 4px)"
+                title="${esc(e.g.name)} · ${fromMin(e.st)}–${fromMin(e.en)}${e.off ? " · " + esc(e.off) : ""}">
+                <strong>${esc(e.g.name)}</strong><small>${e.off ? "🚫 " + esc(e.off) : `${fromMin(e.st)}–${fromMin(e.en)}`}</small></button>`;
+            }).join("")}
+            ${ymd(d) === today && nowM >= lo && nowM <= hi ? `<span class="cw-now" style="top:${px(nowM)}px"></span>` : ""}
+          </div>`;
+        }).join("")}
+      </div>`;
+  } else {
+    const m0 = new Date(calDate.getFullYear(), calDate.getMonth(), 1);
+    $("cal-title").textContent = `${MONTH_LONG[m0.getMonth()][0].toUpperCase() + MONTH_LONG[m0.getMonth()].slice(1)} ${m0.getFullYear()}`;
+    const g0 = startOfWeek(m0), cells = [...Array(42)].map((_, i) => addDays(g0, i));
+    let total = 0;
+    $("cal").className = "cal cal-month";
+    $("cal").innerHTML = `<div class="cm-head">${WEEK.map(d => `<span>${DAY[d]}</span>`).join("")}</div>
+      <div class="cm-grid">${cells.map(d => {
+        const es = eventsOn(d), inMonth = d.getMonth() === m0.getMonth();
+        if (inMonth) total += es.filter(e => !e.off).length;
+        return `<div class="cm-cell ${inMonth ? "" : "out"} ${ymd(d) === today ? "today" : ""}"><span class="cm-n">${d.getDate()}</span>
+          ${es.map(e => `<button type="button" class="cm-ev ${e.off ? "off" : ""}" data-cls="${e.g.id}" style="--bc:${esc(colorOf(e.g))}"
+            title="${esc(e.g.name)} · ${fromMin(e.st)}${e.off ? " · " + esc(e.off) : ""}">${e.off ? "🚫" : fromMin(e.st)} ${esc(e.g.name)}</button>`).join("")}</div>`;
+      }).join("")}</div>`;
+    $("cal-sub").textContent = `${plural(total, "clase", "clases")} este mes.`;
+  }
+  if (!list.length) $("cal-sub").textContent = "Tus clases aparecerán aquí cuando les pongas horario.";
+}
+
 
 // ---------- Mensajes: todas las conversaciones ----------
 function renderThreads() {

@@ -1,5 +1,5 @@
 import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d3fda6";
-import { mountTeacherNav } from "./profe-nav.js?v=3d5c0570";
+import { mountTeacherNav } from "./profe-nav.js?v=ccaa1177";
 import { ITEMS, SLOTS, SPRITES, avatarHtml, swapAvatar, warmAvatar, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp

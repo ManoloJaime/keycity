@@ -10,6 +10,7 @@ const setPref = (k, v) => { try { localStorage.setItem("kc-" + k, v); } catch (e
 // active: "perfil" | "clases" | "plaza" | "libros" | "examenes" | "alumnos" | "extras" | "envivo" | "tienda"
 const MAIN = [
   { id: "clases", icon: "🏫", label: "Mis clases", href: "admin.html#clases" },
+  { id: "horario", icon: "🗓️", label: "Horario", href: "admin.html#horario" },
   { id: "plaza", icon: "🏙️", label: "La Plaza", href: "plaza.html" }
 ];
 const TOOLS = [

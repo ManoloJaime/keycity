@@ -18,12 +18,12 @@
   <link rel="modulepreload" href="js/firebase.js?v=81d3fda6">
   <link rel="modulepreload" href="js/buzon.js?v=f50aa2d8">
   <link rel="modulepreload" href="js/grading.js?v=c8c985a1">
-  <link rel="modulepreload" href="js/profe-nav.js?v=3d5c0570">
+  <link rel="modulepreload" href="js/profe-nav.js?v=ccaa1177">
   <!-- precarga:fin -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=3108a825">
-  <link rel="stylesheet" href="css/profe.css?v=326cb0b8">
+  <link rel="stylesheet" href="css/profe.css?v=5564d229">
 </head>
 <body>
   <header class="topbar">
@@ -62,6 +62,24 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- HORARIO -->
+    <section id="view-horario" class="view" hidden>
+      <div class="home-head">
+        <div><h1>Horario</h1><p class="muted" id="cal-sub">Tus clases de la semana.</p></div>
+        <div class="cal-tools">
+          <div class="seg" role="group" aria-label="Vista">
+            <button type="button" data-calview="week" class="on">Semana</button><button type="button" data-calview="month">Mes</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="cal-prev" aria-label="Anterior">‹</button>
+          <button type="button" class="btn btn-sm" id="cal-today">Hoy</button>
+          <button type="button" class="btn btn-sm" id="cal-next" aria-label="Siguiente">›</button>
+        </div>
+      </div>
+      <h2 id="cal-title" class="cal-title"></h2>
+      <div id="cal" class="cal"></div>
+      <p id="cal-empty" class="muted" hidden>Aún no tienes horarios. Ábrelos desde cada clase con el engrane ⚙️.</p>
     </section>
 
     <!-- MENSAJES -->
@@ -171,9 +189,29 @@
         <div id="cs-days" class="day-pick"></div>
         <div class="row">
           <label>Empieza <input id="cs-start" type="time" step="300"></label>
-          <label>Termina <input id="cs-end" type="time" step="300"></label>
+          <label>Duración
+            <select id="cs-dur">
+              <option value="30">30 min</option><option value="45">45 min</option><option value="50">50 min</option>
+              <option value="60" selected>1 hora</option><option value="75">1 h 15 min</option><option value="90">1 h 30 min</option>
+              <option value="120">2 horas</option><option value="150">2 h 30 min</option><option value="180">3 horas</option>
+            </select></label>
         </div>
+        <p id="cs-ends" class="muted small"></p>
         <p class="muted small">Deja los días sin marcar si esta clase no tiene horario fijo.</p>
+        <label class="check-line"><input id="cs-limited" type="checkbox"> Clase limitada (solo durante ciertas fechas)</label>
+        <div id="cs-limits" hidden>
+          <div class="row">
+            <label>Desde <input id="cs-from" type="date"></label>
+            <label>Hasta <input id="cs-to" type="date"></label>
+          </div>
+          <p class="sub-label">Días sin clase (descansos o feriados)</p>
+          <div class="off-add">
+            <input id="cs-off-date" type="date" aria-label="Fecha sin clase">
+            <input id="cs-off-note" maxlength="40" placeholder="Motivo, ej. Feriado" aria-label="Motivo">
+            <button id="cs-off-btn" type="button" class="btn btn-sm">+ Agregar</button>
+          </div>
+          <div id="cs-off-list" class="off-list"></div>
+        </div>
       </fieldset>
       <p id="cs-error" class="error"></p>
       <div class="actions dlg-actions">
@@ -204,6 +242,6 @@
   </dialog>
 
   <div id="print-area"></div>
-  <script type="module" src="js/admin.js?v=b096d586"></script>
+  <script type="module" src="js/admin.js?v=3a6c1fbb"></script>
 </body>
 </html>
