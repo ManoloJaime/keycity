@@ -2,6 +2,7 @@ import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=9a2f75c2";
+import { mountTeacherNav } from "./profe-nav.js?v=4b5564c8";
 import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=2c34896f";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
@@ -12,6 +13,7 @@ applySiteName();
 $("logout").onclick = logout;
 $("back-panel").hidden = !isT;
 $("districts").hidden = isT;
+if (isT) mountTeacherNav({ user, profile, active: "envivo" });
 
 const shortName = n => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : p[0] || "?"; };
 const myName = isT ? `Teacher ${String(profile.displayName || "").split(" ")[0]}`.trim() : shortName(profile.displayName || profile.username);
@@ -108,6 +110,7 @@ async function getTrack(kind, deviceId) {
 // ---------- Cámara y micrófono, con efectos ----------
 // cam.raw: lo que entrega el equipo · cam.fx: el efecto activo · cam.out: lo que se muestra y se envía
 let cam = null;
+let foldedBefore = null; // cómo estaba el menú lateral antes de entrar a la llamada
 let share = null; // pantalla compartida: { disp, sv, prev: { video, audio }, mix, rewireMic }
 const fxOn = kind => pref(kind === "audio" ? "noise" : "blur") === "1";
 // Decoraciones (solo el profe): texto animado, figura e imágenes propias, cada una con posición y tamaño
@@ -357,6 +360,8 @@ async function enter(call) {
   $("districts").hidden = true;
   $("room").hidden = false;
   document.body.classList.add("in-call");
+  // En la llamada, el menú lateral se pliega solo para dejar más espacio al video
+  if (isT) { foldedBefore = document.body.classList.contains("tnav-collapsed"); document.body.classList.add("tnav-collapsed"); }
   setupFxPanel(true);
   $("room-title").textContent = call.label || "Videollamada";
   $("b-muteall").hidden = !isT;
@@ -602,6 +607,8 @@ function finish(msg) {
   $("room").hidden = true;
   $("lobby").hidden = false;
   document.body.classList.remove("in-call");
+  if (isT && foldedBefore === false) document.body.classList.remove("tnav-collapsed");
+  foldedBefore = null;
   setupFxPanel(false);
   teacherIds.clear();
   $("districts").hidden = isT;
@@ -1028,3 +1035,16 @@ $("settings").addEventListener("close", () => {
 
 });
 navigator.mediaDevices.addEventListener?.("devicechange", () => { if ($("settings").open) fillDevices(); });
+
+// ---------- Desde Mis clases: envivo.html?grupo=<id> inicia (o retoma) la llamada con esa clase ----------
+if (isT) {
+  const g = new URLSearchParams(location.search).get("grupo");
+  if (g && groups.some(x => x.id === g)) {
+    history.replaceState(null, "", location.pathname); // que al recargar no se inicie otra
+    const { get } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+    const open = Object.entries((await get(ref(rtdb, "calls"))).val() || {})
+      .map(([id, c]) => ({ id, ...c })).find(c => c.by === uid && c.groupId === g);
+    if (open) enter(open);
+    else { $("t-who").value = "g:" + g; $("t-go").click(); }
+  }
+}

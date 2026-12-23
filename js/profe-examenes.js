@@ -4,10 +4,12 @@ import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, query, where, writeBatch, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
+import { mountTeacherNav } from "./profe-nav.js?v=4b5564c8";
 import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=c8c985a1";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
+mountTeacherNav({ user: me, profile: meProfile, active: "examenes" });
 document.getElementById("logout").onclick = logout;
 
 const $ = id => document.getElementById(id);
@@ -485,4 +487,9 @@ $("r-csv").onclick = () => {
   URL.revokeObjectURL(link.href);
 };
 
-loadList().catch(e => { console.error(e); alert("No se pudieron cargar los exámenes. Revisa las reglas de Firestore."); });
+loadList().then(() => {
+  // Desde Mis clases: profe-examenes.html?resultados=<id> abre los resultados de ese examen
+  const id = new URLSearchParams(location.search).get("resultados");
+  const x = id && exams.find(y => y.id === id);
+  if (x) openResults(x);
+}).catch(e => { console.error(e); alert("No se pudieron cargar los exámenes. Revisa las reglas de Firestore."); });

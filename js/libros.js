@@ -4,9 +4,11 @@ import {
   query, where, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { newId } from "./grading.js?v=c8c985a1";
+import { mountTeacherNav } from "./profe-nav.js?v=4b5564c8";
 
-await requireRole("teacher");
+const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
+mountTeacherNav({ user: me, profile: meProfile, active: "libros" });
 document.getElementById("logout").onclick = logout;
 
 const $ = id => document.getElementById(id);
@@ -418,4 +420,12 @@ $("p-tree").addEventListener("click", async e => {
   renderPublish();
 });
 
-loadBase().catch(err => { console.error(err); alert("No se pudieron cargar los libros. Revisa las reglas de Firestore."); });
+loadBase().then(() => {
+  // Desde Mis clases: libros.html?grupo=<id> abre "Publicar por grupo" con esa clase
+  const g = new URLSearchParams(location.search).get("grupo");
+  if (g && groups.some(x => x.id === g)) {
+    document.querySelector('.tabs button[data-tab="publish"]')?.click();
+    $("p-group").value = g;
+    renderPublish();
+  }
+}).catch(err => { console.error(err); alert("No se pudieron cargar los libros. Revisa las reglas de Firestore."); });

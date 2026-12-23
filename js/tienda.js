@@ -1,4 +1,5 @@
 import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d3fda6";
+import { mountTeacherNav } from "./profe-nav.js?v=4b5564c8";
 import { ITEMS, SLOTS, SPRITES, avatarHtml, swapAvatar, warmAvatar, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
@@ -28,6 +29,7 @@ if (isT) {
   $("districts").hidden = true;
   $("back-panel").hidden = false;
   $("teacher-tools").hidden = false;
+  mountTeacherNav({ user, profile, active: "tienda" });
 }
 
 // ---------- Carga ----------

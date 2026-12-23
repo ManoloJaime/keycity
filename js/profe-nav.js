@@ -1,0 +1,128 @@
+// Barra lateral del profe: Mi perfil, Mis clases, La Plaza, herramientas y Cerrar sesión.
+// Se pone en todas las páginas del profe. Se puede plegar (solo íconos); en celular se abre con ☰.
+import { app, esc, logout } from "./firebase.js?v=81d3fda6";
+import { avatarHtml, lookOf, defaultColor } from "./avatar.js?v=336389a9";
+
+const $ = id => document.getElementById(id);
+const pref = k => { try { return localStorage.getItem("kc-" + k); } catch (e) { return null; } };
+const setPref = (k, v) => { try { localStorage.setItem("kc-" + k, v); } catch (e) { /* sin almacenamiento */ } };
+
+// active: "perfil" | "clases" | "plaza" | "libros" | "examenes" | "alumnos" | "extras" | "envivo" | "tienda"
+const MAIN = [
+  { id: "clases", icon: "🏫", label: "Mis clases", href: "admin.html#clases" },
+  { id: "plaza", icon: "🏙️", label: "La Plaza", href: "plaza.html" }
+];
+const TOOLS = [
+  { id: "libros", icon: "📖", label: "Libros", href: "libros.html" },
+  { id: "examenes", icon: "📝", label: "Exámenes", href: "profe-examenes.html" },
+  { id: "alumnos", icon: "👥", label: "Alumnos", href: "admin.html#alumnos" },
+  { id: "extras", icon: "📎", label: "Extras", href: "admin.html#extras" },
+  { id: "envivo", icon: "📹", label: "En vivo", href: "envivo.html" },
+  { id: "tienda", icon: "🛍️", label: "La Tienda", href: "tienda.html" }
+];
+
+// ---------- Imagen de perfil (foto o personaje) ----------
+// Tu personaje se guarda en este navegador para que aparezca al instante; se actualiza en segundo plano.
+const lookKey = uid => "look-" + uid;
+export function cachedLook(uid) {
+  try { return JSON.parse(pref(lookKey(uid)) || "null"); } catch (e) { return null; }
+}
+export async function fetchLook(uid) {
+  const { getDatabase, ref, get } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+  const av = (await get(ref(getDatabase(app), `avatars/${uid}`))).val() || {};
+  const data = { look: lookOf(av), color: av.color || defaultColor(uid) };
+  setPref(lookKey(uid), JSON.stringify(data));
+  return data;
+}
+// Círculo con la foto, o con la cara del personaje si no hay foto (o si elegiste el personaje)
+export function avatarCircle(profile, uid, size = 44) {
+  const usePhoto = profile.photoMode !== "avatar" && profile.photo;
+  if (usePhoto) return `<span class="pfp" style="--s:${size}px"><img src="${esc(profile.photo)}" alt=""></span>`;
+  const d = cachedLook(uid) || { look: {}, color: defaultColor(uid) };
+  return `<span class="pfp pfp-avatar" style="--s:${size}px;--c:${esc(d.color)}"><span class="pfp-fig">${avatarHtml(d.look, true, 0)}</span></span>`;
+}
+
+// ---------- La barra ----------
+export function mountTeacherNav({ user, profile, active = "", onLogout = logout }) {
+  const uid = user.uid;
+  document.body.classList.add("tnav-on");
+  if (pref("tnav") === "1") document.body.classList.add("tnav-collapsed");
+
+  const link = it => `<a class="tnav-item ${it.id === active ? "here" : ""}" href="${it.href}" title="${it.label}"
+      ${it.id === active ? 'aria-current="page"' : ""}><span class="tnav-ic" aria-hidden="true">${it.icon}</span><span class="tnav-tx">${it.label}</span></a>`;
+  const nav = document.createElement("aside");
+  nav.className = "tnav";
+  nav.id = "tnav";
+  nav.setAttribute("aria-label", "Menú del profe");
+  nav.innerHTML = `
+    <button class="tnav-fold" type="button" aria-label="Plegar menú" title="Plegar menú"><span aria-hidden="true">«</span></button>
+    <a class="tnav-me ${active === "perfil" ? "here" : ""}" href="admin.html#perfil" title="Mi perfil">
+      <span id="tnav-pfp">${avatarCircle(profile, uid, 46)}</span>
+      <span class="tnav-tx"><strong id="tnav-name">${esc(profile.displayName || "Profe")}</strong><small>Mi perfil</small></span>
+    </a>
+    <nav class="tnav-list">
+      ${MAIN.map(link).join("")}
+      <p class="tnav-sec"><span class="tnav-tx">Herramientas</span></p>
+      ${TOOLS.map(link).join("")}
+    </nav>
+    <button class="tnav-item tnav-out" type="button" title="Cerrar sesión"><span class="tnav-ic" aria-hidden="true">🚪</span><span class="tnav-tx">Cerrar sesión</span></button>`;
+  document.body.prepend(nav);
+  const shade = document.createElement("div");
+  shade.className = "tnav-shade";
+  document.body.prepend(shade);
+
+  // Lo que la barra ya ofrece no se repite arriba
+  document.querySelectorAll('.topbar #logout, .topbar #back-panel, .topbar a[href="admin.html"]').forEach(el => (el.hidden = true));
+  // Botón ☰ para celular
+  const burger = document.createElement("button");
+  burger.className = "tnav-burger";
+  burger.type = "button";
+  burger.setAttribute("aria-label", "Abrir menú");
+  burger.textContent = "☰";
+  document.querySelector(".topbar")?.prepend(burger);
+
+  const mobile = () => matchMedia("(max-width: 760px)").matches;
+  const setOpen = on => document.body.classList.toggle("tnav-open", on);
+  const syncFold = () => {
+    const folded = document.body.classList.contains("tnav-collapsed");
+    const b = nav.querySelector(".tnav-fold");
+    b.querySelector("span").textContent = folded ? "»" : "«";
+    b.title = b.ariaLabel = folded ? "Abrir menú" : "Plegar menú";
+  };
+  nav.querySelector(".tnav-fold").onclick = () => {
+    if (mobile()) return setOpen(false);
+    const on = !document.body.classList.contains("tnav-collapsed");
+    document.body.classList.toggle("tnav-collapsed", on);
+    setPref("tnav", on ? "1" : "0");
+    syncFold();
+  };
+  burger.onclick = () => setOpen(true);
+  shade.onclick = () => setOpen(false);
+  nav.addEventListener("click", e => { if (e.target.closest("a") && mobile()) setOpen(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") setOpen(false); });
+  nav.querySelector(".tnav-out").onclick = () => onLogout();
+  syncFold();
+
+  // Personaje al día (si se usa en el círculo)
+  if (!(profile.photoMode !== "avatar" && profile.photo)) {
+    const idle = window.requestIdleCallback || (fn => setTimeout(fn, 400));
+    idle(() => fetchLook(uid).then(() => refreshTeacherNav(profile, uid)).catch(() => {}));
+  }
+}
+
+// Vuelve a dibujar el nombre y la imagen (después de editar el perfil)
+export function refreshTeacherNav(profile, uid) {
+  const p = $("tnav-pfp"), n = $("tnav-name");
+  if (p) p.innerHTML = avatarCircle(profile, uid, 46);
+  if (n) n.textContent = profile.displayName || "Profe";
+}
+
+// Marca la sección actual (en la página de inicio, que cambia de vista sin recargar)
+export function setNavActive(id) {
+  document.querySelectorAll(".tnav-item, .tnav-me").forEach(a => {
+    const href = a.getAttribute("href") || "";
+    const here = id === "perfil" ? a.classList.contains("tnav-me") : href.endsWith("#" + id) || (id === "clases" && href.endsWith("#clases"));
+    a.classList.toggle("here", here);
+    if (here) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+}
