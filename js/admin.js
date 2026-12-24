@@ -8,7 +8,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, createUserWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, deleteField,
-  serverTimestamp, query, where
+  serverTimestamp, query, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 
 const { user: me, profile: myProfile } = await requireRole("teacher");
@@ -178,10 +178,11 @@ function renderClasses() {
   $("hello").textContent = first ? `Hola, ${first} 👋` : "Mis clases";
   const activeStudents = students.filter(s => s.active).length;
   $("hello-sub").textContent = `${plural(groups.length, "clase", "clases")} · ${plural(activeStudents, "alumno", "alumnos")}`;
-  $("class-grid").innerHTML = groups.map(g => {
+  $("class-grid").innerHTML = orderedGroups().map(g => {
     const b = bookOf(g), p = progressOf(g), n = studentsOf(g.id).length;
-    return `<div class="class-card" role="link" tabindex="0" data-open="${g.id}" style="--bc:${esc(b?.color || "#16794a")}">
-      <div class="cc-top"><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div>
+    return `<div class="class-card" role="link" tabindex="0" data-open="${g.id}" style="--bc:${esc(b?.color || "#16794a")}"
+        aria-description="Arrastra para acomodar, o usa Ctrl + flechas">
+      <div class="cc-top"><span class="cc-grip" title="Arrastra para acomodar" aria-hidden="true">⠿</span><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div>
         ${g.schedule?.days?.length ? `<div class="cc-sched">🗓️ ${esc(schedText(g.schedule))}<b>${esc(nextText(g.schedule))}</b>${nextText(g.schedule) === "Terminó" ? `<button type="button" class="renew-pill" data-renew="${g.id}">🔄 Renovar</button>` : ""}</div>` : ""}</div>
       <div class="cc-body">
         <div class="cc-stats"><span>👥 <b>${n}</b> ${n === 1 ? "alumno" : "alumnos"}</span>${p ? `<span>📈 <b>${p.pct}%</b> del libro</span>` : ""}</div>
@@ -199,8 +200,112 @@ function renderClasses() {
         <button class="btn btn-primary">Crear clase</button></form>
     </div>`;
 }
+// Orden de tus clases (el que acomodaste arrastrando; si no, por nombre)
+const orderedGroups = () => [...groups].sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || sortEs(a.name, b.name));
+
+// ---------- Acomodar clases arrastrando (con un rebote suave) ----------
+const BOUNCE = "cubic-bezier(.34, 1.56, .64, 1)";
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+// FLIP: recuerda dónde estaba cada tarjeta y la anima hasta su lugar nuevo
+function flip(cards, change) {
+  const before = new Map(cards.map(c => [c, c.getBoundingClientRect()]));
+  change();
+  if (reduceMotion()) return;
+  for (const c of cards) {
+    const a = before.get(c), b = c.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if (!dx && !dy) continue;
+    c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 380, easing: BOUNCE });
+  }
+}
+let dragged = false;
+async function saveOrder() {
+  const ids = [...$("class-grid").querySelectorAll("[data-open]")].map(c => c.dataset.open);
+  const b = writeBatch(db);
+  ids.forEach((id, i) => { const g = groups.find(x => x.id === id); if (g && g.order !== i) { g.order = i; b.update(doc(db, "groups", id), { order: i }); } });
+  try { await b.commit(); } catch (err) { console.error(err); alert("No se pudo guardar el orden (" + (err.code || err.message) + ")."); }
+}
+$("class-grid").addEventListener("pointerdown", e => {
+  const card = e.target.closest(".class-card[data-open]");
+  if (!card || e.button > 0) return;
+  const onGrip = !!e.target.closest(".cc-grip");
+  if (!onGrip && (e.pointerType !== "mouse" || e.target.closest("a, button, input"))) return; // en pantallas táctiles se arrastra desde ⠿
+  const grid = $("class-grid"), x0 = e.clientX, y0 = e.clientY;
+  let ghost = null, hole = null, offX = 0, offY = 0, raf = 0, lastX = x0, lastY = y0;
+  const start = () => {
+    const r = card.getBoundingClientRect();
+    offX = x0 - r.left; offY = y0 - r.top;
+    hole = document.createElement("div");
+    hole.className = "class-card cc-hole";
+    hole.style.height = r.height + "px";
+    card.after(hole);
+    ghost = card;
+    Object.assign(ghost.style, { width: r.width + "px", height: r.height + "px", left: r.left + "px", top: r.top + "px" });
+    ghost.classList.add("cc-dragging");
+    document.body.classList.add("cc-drag-on");
+  };
+  const place = () => {
+    raf = 0;
+    ghost.style.left = lastX - offX + "px";
+    ghost.style.top = lastY - offY + "px";
+    // ¿Sobre qué tarjeta va? Se inserta antes o después según el centro
+    const others = [...grid.querySelectorAll(".class-card[data-open]:not(.cc-dragging)")];
+    let target = null, after = false;
+    for (const c of others) {
+      const r = c.getBoundingClientRect();
+      if (lastX >= r.left && lastX <= r.right && lastY >= r.top && lastY <= r.bottom) { target = c; after = lastX > r.left + r.width / 2; break; }
+    }
+    if (!target) return;
+    const ref = after ? target.nextElementSibling : target;
+    if (ref === hole || (after && target.nextElementSibling === hole) || (!after && target.previousElementSibling === hole && ref === target)) return;
+    flip(others, () => grid.insertBefore(hole, ref));
+  };
+  const move = ev => {
+    lastX = ev.clientX; lastY = ev.clientY;
+    if (!ghost) {
+      if (Math.hypot(lastX - x0, lastY - y0) < 6) return;
+      start();
+    }
+    ev.preventDefault();
+    if (!raf) raf = requestAnimationFrame(place);
+  };
+  const up = () => {
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", up);
+    removeEventListener("pointercancel", up);
+    if (!ghost) return;
+    dragged = true;
+    cancelAnimationFrame(raf);
+    const from = ghost.getBoundingClientRect(), to = hole.getBoundingClientRect();
+    hole.replaceWith(ghost);
+    ghost.classList.remove("cc-dragging");
+    ["width", "height", "left", "top"].forEach(k => ghost.style.removeProperty(k)); // el color (--bc) se queda
+    document.body.classList.remove("cc-drag-on");
+    if (!reduceMotion()) ghost.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(1.04)` }, { transform: "none" }], { duration: 420, easing: BOUNCE });
+    saveOrder();
+    setTimeout(() => (dragged = false), 0);
+  };
+  addEventListener("pointermove", move, { passive: false });
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", up);
+});
+// Con el teclado: Ctrl + ← → ↑ ↓ mueve la tarjeta enfocada
+$("class-grid").addEventListener("keydown", e => {
+  const card = e.target.closest?.(".class-card[data-open]");
+  if (!card || !(e.ctrlKey || e.metaKey) || !e.key.startsWith("Arrow")) return;
+  e.preventDefault();
+  const cards = [...$("class-grid").querySelectorAll(".class-card[data-open]")];
+  const i = cards.indexOf(card), back = e.key === "ArrowLeft" || e.key === "ArrowUp";
+  const j = back ? i - 1 : i + 1;
+  if (j < 0 || j >= cards.length) return;
+  flip(cards, () => (back ? cards[j].before(card) : cards[j].after(card)));
+  card.focus();
+  saveOrder();
+});
+
 const openCard = e => {
-  if (e.target.closest("a, button, input, form")) return;
+  if (dragged) return;
+  if (e.target.closest("a, button, input, form, .cc-grip")) return;
   const c = e.target.closest("[data-open]");
   if (c) location.hash = "clase/" + c.dataset.open;
 };
@@ -212,7 +317,8 @@ $("class-grid").addEventListener("submit", async e => {
   const name = $("group-name").value.trim();
   if (!name) return;
   e.target.querySelector("button").disabled = true;
-  await addDoc(collection(db, "groups"), { name, createdAt: serverTimestamp() });
+  const order = Math.max(-1, ...groups.map(g => Number(g.order) || 0)) + 1; // la nueva va al final
+  await addDoc(collection(db, "groups"), { name, order, createdAt: serverTimestamp() });
   loadAll();
 });
 
