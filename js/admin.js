@@ -172,6 +172,14 @@ const studentCircle = (s, size = 38) => {
   return lookCircle(lookOf(av), av.color || defaultColor(s.id), size);
 };
 
+// ---------- Apariencia de cada clase: color propio (o el del libro) e imagen de banner ----------
+const CLASS_COLORS = ["#16794a", "#2b7bb9", "#d4573b", "#5b4bc4", "#e0a100", "#00a6a6", "#ff5d8f", "#8d6346", "#4361ee", "#23263a"];
+const colorOf = g => g.color || bookOf(g)?.color || "#16794a";
+// Fondo de la cabecera: el color y, si hay, la imagen (oscurecida un poco para que se lea el texto)
+const bannerStyle = g => g.banner
+  ? `background-image:linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.55)), url('${g.banner}');background-size:cover;background-position:center ${Number(g.bannerY ?? 50)}%`
+  : "";
+
 // ---------- Mis clases ----------
 function renderClasses() {
   const first = (myProfile.displayName || "").split(" ")[0];
@@ -180,9 +188,9 @@ function renderClasses() {
   $("hello-sub").textContent = `${plural(groups.length, "clase", "clases")} · ${plural(activeStudents, "alumno", "alumnos")}`;
   $("class-grid").innerHTML = orderedGroups().map(g => {
     const b = bookOf(g), p = progressOf(g), n = studentsOf(g.id).length;
-    return `<div class="class-card" role="link" tabindex="0" data-open="${g.id}" style="--bc:${esc(b?.color || "#16794a")}"
+    return `<div class="class-card" role="link" tabindex="0" data-open="${g.id}" style="--bc:${esc(colorOf(g))}"
         aria-description="Arrastra para acomodar, o usa Ctrl + flechas">
-      <div class="cc-top"><span class="cc-grip" title="Arrastra para acomodar" aria-hidden="true">⠿</span><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div>
+      <div class="cc-top ${g.banner ? "has-banner" : ""}" style="${bannerStyle(g)}"><span class="cc-grip" title="Arrastra para acomodar" aria-hidden="true">⠿</span><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div>
         ${g.schedule?.days?.length ? `<div class="cc-sched">🗓️ ${esc(schedText(g.schedule))}<b>${esc(nextText(g.schedule))}</b>${nextText(g.schedule) === "Terminó" ? `<button type="button" class="renew-pill" data-renew="${g.id}">🔄 Renovar</button>` : ""}</div>` : ""}</div>
       <div class="cc-body">
         <div class="cc-stats"><span>👥 <b>${n}</b> ${n === 1 ? "alumno" : "alumnos"}</span>${p ? `<span>📈 <b>${p.pct}%</b> del libro</span>` : ""}</div>
@@ -330,7 +338,9 @@ function renderClass(id) {
   current = g;
   const b = bookOf(g), p = progressOf(g), list = students.filter(s => s.groupId === id);
   const act = list.filter(s => s.active);
-  $("view-clase").style.setProperty("--bc", b?.color || "#16794a");
+  $("view-clase").style.setProperty("--bc", colorOf(g));
+  $("class-hero").setAttribute("style", bannerStyle(g));
+  $("class-hero").classList.toggle("has-banner", !!g.banner);
   const sc = g.schedule;
   $("class-hero").innerHTML = `<div class="grow"><h1>${esc(g.name)}</h1>
       <p class="hero-sched">${sc?.days?.length ? `🗓️ ${esc(schedText(sc))} <b>${esc(nextText(sc))}</b>${nextText(sc) === "Terminó" ? ` <button type="button" class="renew-pill" data-renew="${g.id}">🔄 Renovar</button>` : ""}` : `<button type="button" class="link-btn" data-gear>🗓️ Agregar horario</button>`}</p>
@@ -403,6 +413,9 @@ function openClassSettings() {
   if (!g) return;
   const sc = g.schedule || {};
   $("cs-name").value = g.name;
+  look = { color: g.color || "", banner: g.banner || "", bannerY: Number(g.bannerY ?? 50) };
+  $("cs-banner-msg").textContent = "";
+  drawLook();
   $("cs-days").querySelectorAll("input").forEach(i => (i.checked = (sc.days || []).includes(Number(i.value))));
   $("cs-start").value = sc.start || "";
   setDur(sc.days?.length ? durOf(sc) : 60);
@@ -421,6 +434,49 @@ function openClassSettings() {
   $("class-dlg").showModal();
 }
 document.querySelectorAll("dialog [data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
+// Apariencia (en la ventana de ajustes): vista previa en vivo
+let look = { color: "", banner: "", bannerY: 50 };
+function drawLook() {
+  const g = current, color = look.color || bookOf(g)?.color || "#16794a";
+  const pv = $("cs-preview");
+  pv.style.setProperty("--bc", color);
+  pv.setAttribute("style", `--bc:${color};` + bannerStyle({ banner: look.banner, bannerY: look.bannerY }));
+  $("cs-preview-name").textContent = $("cs-name").value || g?.name || "";
+  const bookColor = bookOf(g)?.color;
+  $("cs-colors").innerHTML = (bookColor ? `<button type="button" role="radio" class="sw sw-book ${!look.color ? "on" : ""}" data-color="" aria-checked="${!look.color}" title="El color del libro" style="--sw:${esc(bookColor)}">📖</button>` : "")
+    + CLASS_COLORS.map(c => `<button type="button" role="radio" class="sw ${look.color === c ? "on" : ""}" data-color="${c}" aria-checked="${look.color === c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join("")
+    + `<label class="sw sw-custom ${look.color && !CLASS_COLORS.includes(look.color) ? "on" : ""}" title="Otro color" style="--sw:${esc(look.color && !CLASS_COLORS.includes(look.color) ? look.color : "#ffffff")}">🎨<input type="color" id="cs-color-custom" value="${esc(look.color || color)}"></label>`;
+  $("cs-banner-del").hidden = !look.banner;
+  $("cs-banner-pos-wrap").hidden = !look.banner;
+  $("cs-banner-pos").value = look.bannerY;
+}
+$("cs-colors").addEventListener("click", e => { const b = e.target.closest("[data-color]"); if (b) { look.color = b.dataset.color; drawLook(); } });
+$("cs-colors").addEventListener("input", e => { if (e.target.id === "cs-color-custom") { look.color = e.target.value; const pv = $("cs-preview"); pv.style.setProperty("--bc", look.color); } });
+$("cs-colors").addEventListener("change", e => { if (e.target.id === "cs-color-custom") drawLook(); });
+$("cs-name").addEventListener("input", () => ($("cs-preview-name").textContent = $("cs-name").value));
+$("cs-banner-pos").oninput = e => { look.bannerY = Number(e.target.value); $("cs-preview").style.backgroundPosition = `center ${look.bannerY}%`; };
+$("cs-banner-del").onclick = () => { look.banner = ""; drawLook(); };
+// La imagen se recorta a 1200×400 como máximo y se comprime para que pese poco
+$("cs-banner-file").onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  $("cs-banner-msg").textContent = "Preparando imagen…";
+  try {
+    const url = URL.createObjectURL(f);
+    const im = new Image(); im.src = url; await im.decode(); URL.revokeObjectURL(url);
+    const W = Math.min(1200, im.naturalWidth), H = Math.round(W * Math.min(im.naturalHeight / im.naturalWidth, 0.6));
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const sh = im.naturalWidth * (H / W); // recorte centrado (la franja se mueve después con el control)
+    c.getContext("2d").drawImage(im, 0, Math.max(0, (im.naturalHeight - sh) / 2), im.naturalWidth, Math.min(sh, im.naturalHeight), 0, 0, W, H);
+    let data = "", q = 0.8;
+    do { data = c.toDataURL("image/webp", q); if (!data.startsWith("data:image/webp")) data = c.toDataURL("image/jpeg", q); q -= 0.15; } while (data.length > 250000 && q > 0.3);
+    look.banner = data; look.bannerY = 50;
+    $("cs-banner-msg").textContent = "Imagen lista: dale Guardar.";
+    drawLook();
+  } catch (err) { console.warn(err); $("cs-banner-msg").textContent = "No se pudo abrir esa imagen."; }
+};
+
 // Duración (si es un valor que no está en la lista, se agrega)
 function setDur(m) {
   const sel = $("cs-dur");
@@ -472,7 +528,10 @@ $("class-form").addEventListener("submit", async e => {
   if (limited) Object.assign(schedule, { from, to, off: csOff.list.filter(o => o.date >= from && o.date <= to) });
   else if (csOff.list.length) schedule.off = csOff.list;
   try {
-    await updateDoc(doc(db, "groups", current.id), { name, schedule: days.length ? schedule : deleteField() });
+    await updateDoc(doc(db, "groups", current.id), {
+      name, schedule: days.length ? schedule : deleteField(),
+      color: look.color || deleteField(), banner: look.banner || deleteField(), bannerY: look.banner ? look.bannerY : deleteField()
+    });
     $("class-dlg").close();
     await loadAll();
   } catch (err) { console.error(err); $("cs-error").textContent = "No se pudo guardar (" + (err.code || err.message) + ")."; }
@@ -633,7 +692,6 @@ let calView = "week", calDate = new Date();
 const startOfWeek = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const scheduled = () => groups.filter(g => g.schedule?.days?.length && g.schedule.start);
-const colorOf = g => bookOf(g)?.color || "#16794a";
 // Clases de un día: [{ g, st, en, off }]
 const eventsOn = d => scheduled().map(g => {
   const o = occurs(g.schedule, d);

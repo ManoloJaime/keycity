@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=fb730f4f">
-  <link rel="stylesheet" href="css/profe.css?v=e75ef5a7">
+  <link rel="stylesheet" href="css/profe.css?v=187d60c3">
 </head>
 <body>
   <header class="topbar">
@@ -186,6 +186,19 @@
     <form id="class-form" method="dialog">
       <h2>⚙️ Ajustes de la clase</h2>
       <label>Nombre <input id="cs-name" maxlength="40" required></label>
+      <fieldset><legend>Apariencia</legend>
+        <div id="cs-preview" class="cs-preview"><strong id="cs-preview-name"></strong></div>
+        <p class="sub-label">Color</p>
+        <div id="cs-colors" class="swatches" role="radiogroup" aria-label="Color de la clase"></div>
+        <p class="sub-label">Imagen de banner</p>
+        <div class="banner-tools">
+          <label class="btn btn-sm" style="margin:0">🖼️ Subir imagen<input id="cs-banner-file" type="file" accept="image/*" hidden></label>
+          <button id="cs-banner-del" type="button" class="btn btn-sm btn-ghost" hidden>Quitar imagen</button>
+        </div>
+        <label id="cs-banner-pos-wrap" class="range-line" hidden>Mover imagen arriba / abajo
+          <input id="cs-banner-pos" type="range" min="0" max="100" value="50"></label>
+        <p id="cs-banner-msg" class="muted small"></p>
+      </fieldset>
       <fieldset><legend>Horario</legend>
         <div id="cs-days" class="day-pick"></div>
         <div class="row">
@@ -269,6 +282,6 @@
   </dialog>
 
   <div id="print-area"></div>
-  <script type="module" src="js/admin.js?v=38e4f9b9"></script>
+  <script type="module" src="js/admin.js?v=81437092"></script>
 </body>
 </html>

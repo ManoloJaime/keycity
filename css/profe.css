@@ -256,3 +256,24 @@ body.tnav-on.tnav-collapsed { --tnav-w: 76px; }
 .cc-hole:hover { transform: none; box-shadow: none; }
 body.cc-drag-on, body.cc-drag-on * { cursor: grabbing !important; }
 .tnav-me .role-badge { margin-top: .2em; font-size: .68rem; }
+
+/* Apariencia de la clase: color y banner */
+.cc-top.has-banner { min-height: 118px; display: flex; flex-direction: column; justify-content: flex-end; text-shadow: 0 1px 6px rgba(0,0,0,.45); }
+.cc-top.has-banner::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--bc); }
+.class-hero.has-banner { min-height: 170px; align-items: flex-end; text-shadow: 0 1px 8px rgba(0,0,0,.5); background-color: var(--bc); }
+.class-hero.has-banner { border-bottom: 6px solid var(--bc); }
+.cs-preview { height: 96px; border-radius: 12px; background-color: var(--bc); color: #fff; display: flex; align-items: flex-end; padding: .7em .9em;
+  font-family: "Baloo 2", sans-serif; font-size: 1.4rem; margin-bottom: .8em; text-shadow: 0 1px 6px rgba(0,0,0,.45); transition: background-color .2s; }
+.swatches { display: flex; flex-wrap: wrap; gap: .45em; margin-bottom: .9em; }
+.sw { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; background: var(--sw); box-shadow: 0 0 0 2px var(--line); cursor: pointer; padding: 0;
+  display: inline-grid; place-items: center; font-size: .95rem; position: relative; transition: transform .12s; margin: 0; }
+.sw:hover { transform: scale(1.1); }
+.sw.on { box-shadow: 0 0 0 3px var(--asphalt); }
+.sw:focus-visible { outline: 3px solid var(--taxi); outline-offset: 2px; }
+.sw-book { background: var(--sw); }
+.sw-custom { background: conic-gradient(#e4572e, #f3a712, #29bf12, #1fa2ff, #7b2cbf, #ff5d8f, #e4572e); }
+.sw-custom.on { background: var(--sw); }
+.sw-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: 0; }
+.banner-tools { display: flex; gap: .5em; flex-wrap: wrap; align-items: center; margin-bottom: .6em; }
+.range-line { font-weight: 700; font-size: .88rem; }
+.range-line input { padding: 0; border: 0; margin-top: .3em; accent-color: var(--asphalt); }
