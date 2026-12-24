@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=fb730f4f">
-  <link rel="stylesheet" href="css/profe.css?v=187d60c3">
+  <link rel="stylesheet" href="css/profe.css?v=1cd7004c">
 </head>
 <body>
   <header class="topbar">
@@ -36,6 +36,7 @@
     <section id="view-clases" class="view">
       <div class="home-head">
         <div><h1 id="hello">Mis clases</h1><p class="muted" id="hello-sub">Cargando…</p></div>
+        <button type="button" id="new-class" class="icon-round add" title="Nueva clase" aria-label="Nueva clase">+</button>
       </div>
       <div id="class-grid" class="class-grid"><p class="muted">Cargando…</p></div>
     </section>
@@ -184,8 +185,9 @@
   <!-- Ajustes de la clase (engrane) -->
   <dialog id="class-dlg" class="kc-dlg">
     <form id="class-form" method="dialog">
-      <h2>⚙️ Ajustes de la clase</h2>
-      <label>Nombre <input id="cs-name" maxlength="40" required></label>
+      <h2 id="cs-title">⚙️ Ajustes de la clase</h2>
+      <label>Nombre <input id="cs-name" maxlength="40" required placeholder="Ej. 2°B"></label>
+      <label>Libro <select id="cs-book"></select></label>
       <fieldset><legend>Apariencia</legend>
         <div id="cs-preview" class="cs-preview"><strong id="cs-preview-name"></strong></div>
         <p class="sub-label">Color</p>
@@ -233,7 +235,7 @@
         <button id="cs-delete" type="button" class="btn btn-danger btn-sm">Eliminar clase</button>
         <span class="spacer"></span>
         <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
-        <button class="btn btn-primary" value="save">Guardar</button>
+        <button class="btn btn-primary" value="save" id="cs-save">Guardar</button>
       </div>
       <p id="cs-del-note" class="muted small"></p>
     </form>
@@ -282,6 +284,6 @@
   </dialog>
 
   <div id="print-area"></div>
-  <script type="module" src="js/admin.js?v=81437092"></script>
+  <script type="module" src="js/admin.js?v=0aba066e"></script>
 </body>
 </html>

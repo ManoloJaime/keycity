@@ -277,3 +277,16 @@ body.cc-drag-on, body.cc-drag-on * { cursor: grabbing !important; }
 .banner-tools { display: flex; gap: .5em; flex-wrap: wrap; align-items: center; margin-bottom: .6em; }
 .range-line { font-weight: 700; font-size: .88rem; }
 .range-line input { padding: 0; border: 0; margin-top: .3em; accent-color: var(--asphalt); }
+
+/* Cabeceras de tarjeta del mismo alto (con o sin banner) */
+.cc-top { height: 132px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.cc-top.has-banner { min-height: 0; }
+.cc-top h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 1.4em; }
+.cc-top .cc-book { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-sched { flex-wrap: nowrap; min-width: 0; }
+.cc-sched > :first-child, .cc-sched { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.class-hero, .class-hero.has-banner { min-height: 170px; align-items: flex-end; }
+
+/* Botón + para crear clase */
+.icon-round.add { background: var(--asphalt); color: var(--taxi); font-size: 2rem; font-weight: 800; width: 56px; height: 56px; box-shadow: 0 4px 0 #0f1120; align-self: center; }
+.icon-round.add:hover { transform: translateY(-1px) rotate(90deg); transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }

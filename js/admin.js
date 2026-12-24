@@ -202,11 +202,7 @@ function renderClasses() {
         </div>
       </div>
     </div>`;
-  }).join("") + `<div class="class-card class-new">
-      <form id="group-form"><h2>+ Nueva clase</h2>
-        <input id="group-name" placeholder="Nombre, ej. 2°B" required maxlength="40" aria-label="Nombre de la clase nueva">
-        <button class="btn btn-primary">Crear clase</button></form>
-    </div>`;
+  }).join("") || `<p class="muted">Aún no tienes clases. Crea la primera con el botón +.</p>`;
 }
 // Orden de tus clases (el que acomodaste arrastrando; si no, por nombre)
 const orderedGroups = () => [...groups].sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || sortEs(a.name, b.name));
@@ -319,16 +315,7 @@ const openCard = e => {
 };
 $("class-grid").addEventListener("click", openCard);
 $("class-grid").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("[data-open]")) openCard(e); });
-$("class-grid").addEventListener("submit", async e => {
-  if (e.target.id !== "group-form") return;
-  e.preventDefault();
-  const name = $("group-name").value.trim();
-  if (!name) return;
-  e.target.querySelector("button").disabled = true;
-  const order = Math.max(-1, ...groups.map(g => Number(g.order) || 0)) + 1; // la nueva va al final
-  await addDoc(collection(db, "groups"), { name, order, createdAt: serverTimestamp() });
-  loadAll();
-});
+$("new-class").onclick = () => openClassSettings(null);
 
 // ---------- Una clase ----------
 let current = null;
@@ -408,12 +395,19 @@ async function renderClassExams(g, act) {
 // ---------- Ajustes de la clase (engrane): nombre, horario y eliminar ----------
 $("cs-days").innerHTML = WEEK.map(d => `<label><input type="checkbox" value="${d}"><span>${DAY[d]}</span></label>`).join("");
 $("view-clase").addEventListener("click", e => { if (e.target.closest("[data-gear]")) openClassSettings(); });
-function openClassSettings() {
-  const g = current;
-  if (!g) return;
-  const sc = g.schedule || {};
-  $("cs-name").value = g.name;
-  look = { color: g.color || "", banner: g.banner || "", bannerY: Number(g.bannerY ?? 50) };
+// Ajustes de una clase existente, o una clase nueva (g = null) con todas sus opciones
+let editing = null;
+function openClassSettings(g = current) {
+  editing = g;
+  const isNew = !g;
+  const sc = g?.schedule || {};
+  $("cs-title").textContent = isNew ? "➕ Nueva clase" : "⚙️ Ajustes de la clase";
+  $("cs-save").textContent = isNew ? "Crear clase" : "Guardar";
+  $("cs-name").value = g?.name || "";
+  $("cs-book").innerHTML = `<option value="">— Sin libro por ahora —</option>` +
+    [...books].sort((a, b) => sortEs(a.title, b.title)).map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join("");
+  $("cs-book").value = g?.bookId || "";
+  look = { color: g?.color || "", banner: g?.banner || "", bannerY: Number(g?.bannerY ?? 50) };
   $("cs-banner-msg").textContent = "";
   drawLook();
   $("cs-days").querySelectorAll("input").forEach(i => (i.checked = (sc.days || []).includes(Number(i.value))));
@@ -428,21 +422,24 @@ function openClassSettings() {
   $("cs-renew").hidden = !(sc.limited && sc.to);
   showEnds();
   $("cs-error").textContent = "";
-  const n = students.filter(s => s.groupId === g.id).length;
+  const n = isNew ? 0 : students.filter(s => s.groupId === g.id).length;
+  $("cs-delete").hidden = isNew;
   $("cs-delete").disabled = n > 0;
   $("cs-del-note").textContent = n ? "Para eliminarla, primero mueve a sus alumnos a otra clase." : "";
   $("class-dlg").showModal();
+  if (isNew) $("cs-name").focus();
 }
 document.querySelectorAll("dialog [data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
 // Apariencia (en la ventana de ajustes): vista previa en vivo
 let look = { color: "", banner: "", bannerY: 50 };
+const dlgBookColor = () => books.find(b => b.id === $("cs-book").value)?.color;
 function drawLook() {
-  const g = current, color = look.color || bookOf(g)?.color || "#16794a";
+  const g = editing, color = look.color || dlgBookColor() || "#16794a";
   const pv = $("cs-preview");
   pv.style.setProperty("--bc", color);
   pv.setAttribute("style", `--bc:${color};` + bannerStyle({ banner: look.banner, bannerY: look.bannerY }));
-  $("cs-preview-name").textContent = $("cs-name").value || g?.name || "";
-  const bookColor = bookOf(g)?.color;
+  $("cs-preview-name").textContent = $("cs-name").value || g?.name || "Nueva clase";
+  const bookColor = dlgBookColor();
   $("cs-colors").innerHTML = (bookColor ? `<button type="button" role="radio" class="sw sw-book ${!look.color ? "on" : ""}" data-color="" aria-checked="${!look.color}" title="El color del libro" style="--sw:${esc(bookColor)}">📖</button>` : "")
     + CLASS_COLORS.map(c => `<button type="button" role="radio" class="sw ${look.color === c ? "on" : ""}" data-color="${c}" aria-checked="${look.color === c}" style="--sw:${c}" aria-label="Color ${c}"></button>`).join("")
     + `<label class="sw sw-custom ${look.color && !CLASS_COLORS.includes(look.color) ? "on" : ""}" title="Otro color" style="--sw:${esc(look.color && !CLASS_COLORS.includes(look.color) ? look.color : "#ffffff")}">🎨<input type="color" id="cs-color-custom" value="${esc(look.color || color)}"></label>`;
@@ -453,7 +450,8 @@ function drawLook() {
 $("cs-colors").addEventListener("click", e => { const b = e.target.closest("[data-color]"); if (b) { look.color = b.dataset.color; drawLook(); } });
 $("cs-colors").addEventListener("input", e => { if (e.target.id === "cs-color-custom") { look.color = e.target.value; const pv = $("cs-preview"); pv.style.setProperty("--bc", look.color); } });
 $("cs-colors").addEventListener("change", e => { if (e.target.id === "cs-color-custom") drawLook(); });
-$("cs-name").addEventListener("input", () => ($("cs-preview-name").textContent = $("cs-name").value));
+$("cs-name").addEventListener("input", () => ($("cs-preview-name").textContent = $("cs-name").value || "Nueva clase"));
+$("cs-book").onchange = drawLook;
 $("cs-banner-pos").oninput = e => { look.bannerY = Number(e.target.value); $("cs-preview").style.backgroundPosition = `center ${look.bannerY}%`; };
 $("cs-banner-del").onclick = () => { look.banner = ""; drawLook(); };
 // La imagen se recorta a 1200×400 como máximo y se comprime para que pese poco
@@ -527,9 +525,31 @@ $("class-form").addEventListener("submit", async e => {
   const schedule = { days, start, dur, end: fromMin(toMin(start) + dur), limited };
   if (limited) Object.assign(schedule, { from, to, off: csOff.list.filter(o => o.date >= from && o.date <= to) });
   else if (csOff.list.length) schedule.off = csOff.list;
+  const bookId = $("cs-book").value;
+  if (editing?.bookId && bookId !== editing.bookId &&
+      !confirm(`¿Cambiar el libro de ${editing.name}? Lo que publicaste del libro anterior dejará de verse (no se borra).`)) return;
   try {
-    await updateDoc(doc(db, "groups", current.id), {
-      name, schedule: days.length ? schedule : deleteField(),
+    if (!editing) {
+      // Clase nueva: va al final de tu lista (si las demás aún no tienen orden, se les fija el actual)
+      const list = orderedGroups();
+      if (list.some(g => typeof g.order !== "number")) {
+        const b = writeBatch(db);
+        list.forEach((g, i) => { g.order = i; b.update(doc(db, "groups", g.id), { order: i }); });
+        await b.commit();
+      }
+      const data = { name, order: list.length, createdAt: serverTimestamp() };
+      if (bookId) data.bookId = bookId;
+      if (days.length) data.schedule = schedule;
+      if (look.color) data.color = look.color;
+      if (look.banner) Object.assign(data, { banner: look.banner, bannerY: look.bannerY });
+      const ref = await addDoc(collection(db, "groups"), data);
+      $("class-dlg").close();
+      await loadAll();
+      location.hash = "clase/" + ref.id;
+      return;
+    }
+    await updateDoc(doc(db, "groups", editing.id), {
+      name, schedule: days.length ? schedule : deleteField(), bookId: bookId || deleteField(),
       color: look.color || deleteField(), banner: look.banner || deleteField(), bannerY: look.banner ? look.bannerY : deleteField()
     });
     $("class-dlg").close();
@@ -537,8 +557,8 @@ $("class-form").addEventListener("submit", async e => {
   } catch (err) { console.error(err); $("cs-error").textContent = "No se pudo guardar (" + (err.code || err.message) + ")."; }
 });
 $("cs-delete").onclick = async () => {
-  if (!current || !confirm(`¿Eliminar la clase ${current.name}?`)) return;
-  await deleteDoc(doc(db, "groups", current.id));
+  if (!editing || !confirm(`¿Eliminar la clase ${editing.name}?`)) return;
+  await deleteDoc(doc(db, "groups", editing.id));
   $("class-dlg").close();
   location.hash = "clases";
   loadAll();
