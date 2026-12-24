@@ -182,7 +182,7 @@ function renderClasses() {
     const b = bookOf(g), p = progressOf(g), n = studentsOf(g.id).length;
     return `<div class="class-card" role="link" tabindex="0" data-open="${g.id}" style="--bc:${esc(b?.color || "#16794a")}">
       <div class="cc-top"><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div>
-        ${g.schedule?.days?.length ? `<div class="cc-sched">🗓️ ${esc(schedText(g.schedule))}<b>${esc(nextText(g.schedule))}</b></div>` : ""}</div>
+        ${g.schedule?.days?.length ? `<div class="cc-sched">🗓️ ${esc(schedText(g.schedule))}<b>${esc(nextText(g.schedule))}</b>${nextText(g.schedule) === "Terminó" ? `<button type="button" class="renew-pill" data-renew="${g.id}">🔄 Renovar</button>` : ""}</div>` : ""}</div>
       <div class="cc-body">
         <div class="cc-stats"><span>👥 <b>${n}</b> ${n === 1 ? "alumno" : "alumnos"}</span>${p ? `<span>📈 <b>${p.pct}%</b> del libro</span>` : ""}</div>
         ${p ? `<div class="bar" title="${p.pub} de ${p.total} contenidos publicados"><span style="--p:${p.pct}%"></span></div>
@@ -227,7 +227,7 @@ function renderClass(id) {
   $("view-clase").style.setProperty("--bc", b?.color || "#16794a");
   const sc = g.schedule;
   $("class-hero").innerHTML = `<div class="grow"><h1>${esc(g.name)}</h1>
-      <p class="hero-sched">${sc?.days?.length ? `🗓️ ${esc(schedText(sc))} <b>${esc(nextText(sc))}</b>` : `<button type="button" class="link-btn" data-gear>🗓️ Agregar horario</button>`}</p>
+      <p class="hero-sched">${sc?.days?.length ? `🗓️ ${esc(schedText(sc))} <b>${esc(nextText(sc))}</b>${nextText(sc) === "Terminó" ? ` <button type="button" class="renew-pill" data-renew="${g.id}">🔄 Renovar</button>` : ""}` : `<button type="button" class="link-btn" data-gear>🗓️ Agregar horario</button>`}</p>
       <p>${plural(act.length, "alumno", "alumnos")} · ${b ? "📖 " + esc(b.title) : "sin libro"}${p ? ` · ${p.pct}% del libro` : ""}</p></div>
     <div class="hero-icons">
       <a class="icon-round call" href="envivo.html?grupo=${encodeURIComponent(g.id)}" title="Iniciar llamada" aria-label="Iniciar llamada">📹</a>
@@ -304,8 +304,9 @@ function openClassSettings() {
   $("cs-limits").hidden = !sc.limited;
   $("cs-from").value = sc.from || "";
   $("cs-to").value = sc.to || "";
-  offDraft = [...(sc.off || [])];
-  drawOff();
+  csOff.list = [...(sc.off || [])];
+  csOff.draw();
+  $("cs-renew").hidden = !(sc.limited && sc.to);
   showEnds();
   $("cs-error").textContent = "";
   const n = students.filter(s => s.groupId === g.id).length;
@@ -330,21 +331,26 @@ $("cs-limited").onchange = e => {
   $("cs-limits").hidden = !e.target.checked;
   if (e.target.checked && !$("cs-from").value) $("cs-from").value = ymd(new Date());
 };
-// Días sin clase
-let offDraft = [];
-function drawOff() {
-  offDraft.sort((a, b) => a.date.localeCompare(b.date));
-  $("cs-off-list").innerHTML = offDraft.map((o, i) => `<span class="off-chip">🚫 ${esc(DAY[parseYmd(o.date).getDay()])} ${esc(fmtDate(o.date))}${o.note ? " · " + esc(o.note) : ""}
-    <button type="button" data-off="${i}" aria-label="Quitar">×</button></span>`).join("") || `<span class="muted small">Ninguno.</span>`;
+// Días sin clase: editor reutilizable (ajustes de la clase y renovar)
+function offEditor(prefix, onChange = () => {}) {
+  const ed = { list: [] };
+  ed.draw = () => {
+    ed.list.sort((a, b) => a.date.localeCompare(b.date));
+    $(`${prefix}-off-list`).innerHTML = ed.list.map((o, i) => `<span class="off-chip">🚫 ${esc(DAY[parseYmd(o.date).getDay()])} ${esc(fmtDate(o.date))}${o.note ? " · " + esc(o.note) : ""}
+      <button type="button" data-off="${i}" aria-label="Quitar">×</button></span>`).join("") || `<span class="muted small">Ninguno.</span>`;
+    onChange();
+  };
+  $(`${prefix}-off-btn`).onclick = () => {
+    const date = $(`${prefix}-off-date`).value;
+    if (!date) return $(`${prefix}-off-date`).focus();
+    if (!ed.list.some(o => o.date === date)) ed.list.push({ date, note: $(`${prefix}-off-note`).value.trim().slice(0, 40) });
+    $(`${prefix}-off-date`).value = ""; $(`${prefix}-off-note`).value = "";
+    ed.draw();
+  };
+  $(`${prefix}-off-list`).addEventListener("click", e => { const i = e.target.dataset.off; if (i !== undefined) { ed.list.splice(Number(i), 1); ed.draw(); } });
+  return ed;
 }
-$("cs-off-btn").onclick = () => {
-  const date = $("cs-off-date").value;
-  if (!date) return $("cs-off-date").focus();
-  if (!offDraft.some(o => o.date === date)) offDraft.push({ date, note: $("cs-off-note").value.trim().slice(0, 40) });
-  $("cs-off-date").value = ""; $("cs-off-note").value = "";
-  drawOff();
-};
-$("cs-off-list").addEventListener("click", e => { const i = e.target.dataset.off; if (i !== undefined) { offDraft.splice(Number(i), 1); drawOff(); } });
+const csOff = offEditor("cs");
 $("class-form").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
@@ -357,8 +363,8 @@ $("class-form").addEventListener("submit", async e => {
   if (limited && (!from || !to)) { $("cs-error").textContent = "Elige desde qué día y hasta qué día hay clase."; return; }
   if (limited && to < from) { $("cs-error").textContent = "La fecha final debe ser después de la inicial."; return; }
   const schedule = { days, start, dur, end: fromMin(toMin(start) + dur), limited };
-  if (limited) Object.assign(schedule, { from, to, off: offDraft.filter(o => o.date >= from && o.date <= to) });
-  else if (offDraft.length) schedule.off = offDraft;
+  if (limited) Object.assign(schedule, { from, to, off: csOff.list.filter(o => o.date >= from && o.date <= to) });
+  else if (csOff.list.length) schedule.off = csOff.list;
   try {
     await updateDoc(doc(db, "groups", current.id), { name, schedule: days.length ? schedule : deleteField() });
     $("class-dlg").close();
@@ -372,6 +378,59 @@ $("cs-delete").onclick = async () => {
   location.hash = "clases";
   loadAll();
 };
+
+// ---------- Renovar: mismo horario, nuevas fechas y feriados ----------
+const rnOff = offEditor("rn", () => countRenew());
+let renewing = null;
+// Cuántas clases habrá en el periodo (sin contar los días sin clase)
+function countRenew() {
+  const from = $("rn-from").value, to = $("rn-to").value;
+  if (!renewing || !from || !to || to < from) { $("rn-count").textContent = ""; return; }
+  const sc = { ...renewing.schedule, limited: true, from, to, off: rnOff.list };
+  let n = 0;
+  for (let d = parseYmd(from); ymd(d) <= to; d = addDays(d, 1)) if (occurs(sc, d)?.on) n++;
+  $("rn-count").textContent = `Serán ${plural(n, "clase", "clases")} en ese periodo.`;
+}
+function openRenew(g) {
+  const sc = g?.schedule;
+  if (!sc?.days?.length) return;
+  renewing = g;
+  // Propuesta: empieza al día siguiente de que terminó (o hoy) y dura lo mismo que el periodo anterior
+  const today = ymd(new Date());
+  const len = sc.from && sc.to ? Math.round((parseYmd(sc.to) - parseYmd(sc.from)) / 864e5) : 90;
+  const start = sc.to && ymd(addDays(parseYmd(sc.to), 1)) > today ? ymd(addDays(parseYmd(sc.to), 1)) : today;
+  $("rn-from").value = start;
+  $("rn-to").value = ymd(addDays(parseYmd(start), Math.max(len, 7)));
+  $("rn-sched").innerHTML = `<strong>${esc(g.name)}</strong> · ${esc(WEEK.filter(d => sc.days.includes(d)).map(d => DAY[d]).join(", "))} · ${esc(sc.start)}–${esc(endOf(sc))}`;
+  rnOff.list = [];
+  rnOff.draw();
+  $("rn-error").textContent = "";
+  $("class-dlg").close();
+  $("renew-dlg").showModal();
+}
+$("rn-from").oninput = countRenew;
+$("rn-to").oninput = countRenew;
+$("cs-renew").onclick = () => openRenew(current);
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-renew]");
+  if (b) { e.preventDefault(); e.stopPropagation(); openRenew(groups.find(g => g.id === b.dataset.renew)); }
+}, true);
+$("renew-form").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault();
+  const from = $("rn-from").value, to = $("rn-to").value;
+  if (!from || !to) { $("rn-error").textContent = "Elige las dos fechas."; return; }
+  if (to < from) { $("rn-error").textContent = "La fecha final debe ser después de la inicial."; return; }
+  const sc = renewing.schedule;
+  // El periodo anterior queda guardado (por si quieres consultarlo después)
+  const past = [...(sc.past || []), ...(sc.from && sc.to ? [{ from: sc.from, to: sc.to }] : [])].slice(-10);
+  const schedule = { ...sc, limited: true, from, to, off: rnOff.list.filter(o => o.date >= from && o.date <= to), past };
+  try {
+    await updateDoc(doc(db, "groups", renewing.id), { schedule });
+    $("renew-dlg").close();
+    await loadAll();
+  } catch (err) { console.error(err); $("rn-error").textContent = "No se pudo guardar (" + (err.code || err.message) + ")."; }
+});
 
 // ---------- Cada alumno: mensaje y menú de opciones ----------
 const menu = document.createElement("div");

@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=3108a825">
-  <link rel="stylesheet" href="css/profe.css?v=5564d229">
+  <link rel="stylesheet" href="css/profe.css?v=59f43696">
 </head>
 <body>
   <header class="topbar">
@@ -200,6 +200,7 @@
         <p class="muted small">Deja los días sin marcar si esta clase no tiene horario fijo.</p>
         <label class="check-line"><input id="cs-limited" type="checkbox"> Clase limitada (solo durante ciertas fechas)</label>
         <div id="cs-limits" hidden>
+          <button id="cs-renew" type="button" class="btn btn-sm renew-btn" hidden>🔄 Renovar con el mismo horario</button>
           <div class="row">
             <label>Desde <input id="cs-from" type="date"></label>
             <label>Hasta <input id="cs-to" type="date"></label>
@@ -224,6 +225,31 @@
     </form>
   </dialog>
 
+  <!-- Renovar una clase limitada con el mismo horario -->
+  <dialog id="renew-dlg" class="kc-dlg">
+    <form id="renew-form" method="dialog">
+      <h2>🔄 Renovar clase</h2>
+      <p class="renew-sched" id="rn-sched"></p>
+      <div class="row">
+        <label>Desde <input id="rn-from" type="date" required></label>
+        <label>Hasta <input id="rn-to" type="date" required></label>
+      </div>
+      <p class="muted small" id="rn-count"></p>
+      <p class="sub-label">Días sin clase (descansos o feriados)</p>
+      <div class="off-add">
+        <input id="rn-off-date" type="date" aria-label="Fecha sin clase">
+        <input id="rn-off-note" maxlength="40" placeholder="Motivo, ej. Feriado" aria-label="Motivo">
+        <button id="rn-off-btn" type="button" class="btn btn-sm">+ Agregar</button>
+      </div>
+      <div id="rn-off-list" class="off-list"></div>
+      <p class="muted small">¿Quieres otro día u otra hora? Cámbialo después en ⚙️ Ajustes de la clase.</p>
+      <p id="rn-error" class="error"></p>
+      <div class="actions dlg-actions"><span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-primary" value="save">Renovar</button></div>
+    </form>
+  </dialog>
+
   <!-- Mover a un alumno de clase -->
   <dialog id="move-dlg" class="kc-dlg">
     <form id="move-form" method="dialog">
@@ -242,6 +268,6 @@
   </dialog>
 
   <div id="print-area"></div>
-  <script type="module" src="js/admin.js?v=3a6c1fbb"></script>
+  <script type="module" src="js/admin.js?v=9af4ab39"></script>
 </body>
 </html>

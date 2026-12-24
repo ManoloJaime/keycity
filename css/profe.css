@@ -236,3 +236,9 @@ body.tnav-on.tnav-collapsed { --tnav-w: 76px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-family: inherit; }
 .cm-ev.off { text-decoration: line-through; }
 @media (max-width: 700px) { .cm-cell { min-height: 70px; } .cm-ev { font-size: .62rem; } }
+
+/* Renovar */
+.renew-pill { border: 0; border-radius: 999px; background: var(--taxi); color: var(--asphalt); font-weight: 800; font-size: .8rem; padding: .15em .7em; cursor: pointer; margin-left: .3em; box-shadow: 0 2px 0 #c99a1f; }
+.renew-pill:hover { filter: brightness(1.05); }
+.renew-btn { margin-bottom: .8em; }
+.renew-sched { background: var(--sidewalk); border-radius: 10px; padding: .6em .8em; font-weight: 700; }
