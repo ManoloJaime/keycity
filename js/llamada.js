@@ -11,7 +11,7 @@ import {
   getDatabase, ref, set, update, remove, push, onValue, onChildAdded, onChildRemoved, onChildChanged,
   onDisconnect, query, orderByChild, equalTo, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { app, auth, CALL_SERVER } from "./firebase.js?v=81d3fda6";
+import { app, auth, CALL_SERVER } from "./firebase.js?v=27edee02";
 
 export const rtdb = getDatabase(app);
 

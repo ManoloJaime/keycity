@@ -1,6 +1,6 @@
 // Barra lateral del profe: Mi perfil, Mis clases, La Plaza, herramientas y Cerrar sesión.
 // Se pone en todas las páginas del profe. Se puede plegar (solo íconos); en celular se abre con ☰.
-import { app, esc, logout } from "./firebase.js?v=81d3fda6";
+import { app, esc, logout, roleBadge } from "./firebase.js?v=27edee02";
 import { avatarHtml, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 
 const $ = id => document.getElementById(id);
@@ -64,7 +64,7 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
     <button class="tnav-fold" type="button" aria-label="Plegar menú" title="Plegar menú"><span aria-hidden="true">«</span></button>
     <a class="tnav-me ${active === "perfil" ? "here" : ""}" href="admin.html#perfil" title="Mi perfil">
       <span id="tnav-pfp">${avatarCircle(profile, uid, 46)}</span>
-      <span class="tnav-tx"><strong id="tnav-name">${esc(profile.displayName || "Profe")}</strong><small>Mi perfil</small></span>
+      <span class="tnav-tx"><strong id="tnav-name">${esc(profile.displayName || "Profe")}</strong>${roleBadge(profile, uid)}</span>
     </a>
     <nav class="tnav-list">
       ${MAIN.map(link).join("")}

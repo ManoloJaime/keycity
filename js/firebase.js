@@ -1,12 +1,23 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER } from "./firebase-config.js?v=e90728d5";
+import { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER, ADMIN_UIDS } from "./firebase-config.js?v=8e6d6860";
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER };
+export { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER, ADMIN_UIDS };
+
+// Tipo de perfil: Administrador, Maestro o Alumno
+export function roleOf(profile, uid) {
+  if (ADMIN_UIDS.includes(uid || profile?.id)) return { key: "admin", label: "Administrador", icon: "🛡️" };
+  if (profile?.role === "teacher") return { key: "teacher", label: "Maestro", icon: "🎓" };
+  return { key: "student", label: "Alumno", icon: "🎒" };
+}
+export const roleBadge = (profile, uid) => {
+  const r = roleOf(profile, uid);
+  return `<span class="role-badge role-${r.key}" title="Tipo de perfil">${r.icon} ${r.label}</span>`;
+};
 
 // "anal42" -> "anal42@alumnos.keycity.app"; un correo completo se deja igual (profesor)
 export function toEmail(input) {

@@ -22,3 +22,6 @@ export const USER_DOMAIN = "alumnos.keycity.app";
 //    Vacío = cada navegador se conecta directo con los demás (sirve para grupos chicos).
 //    Con la dirección de tu Worker, cada quien manda su video una sola vez y el servidor lo reparte.
 export const CALL_SERVER = ""; // para activar: "https://keycity-llamadas.tobyjaime4.workers.dev"
+
+// 5) Administradores de la plataforma (además de ser maestros). Aparecen con la etiqueta "Administrador".
+export const ADMIN_UIDS = ["bFk3vC3S0xYPSTp3sKjWq9d0Eeq1"];

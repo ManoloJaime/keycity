@@ -1,6 +1,6 @@
-import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc } from "./firebase.js?v=81d3fda6";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=ccaa1177";
-import { openThread, rtdb, fmtTime } from "./buzon.js?v=f50aa2d8";
+import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge } from "./firebase.js?v=27edee02";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=dc0e5bb8";
+import { openThread, rtdb, fmtTime } from "./buzon.js?v=982ae32e";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { gradeAttempt } from "./grading.js?v=c8c985a1";
@@ -732,6 +732,7 @@ function renderProfile() {
   draft = { displayName: myProfile.displayName || "", photoMode: myProfile.photoMode || (myProfile.photo ? "photo" : "avatar"), photo: myProfile.photo || "" };
   $("pf-name").value = draft.displayName;
   $("pf-email").value = me.email || "";
+  $("pf-role").innerHTML = roleBadge(myProfile, me.uid);
   document.querySelectorAll("[name=pf-mode]").forEach(r => (r.checked = r.value === draft.photoMode));
   drawCircle();
   $("pf-msg").textContent = ""; $("pw-msg").textContent = "";
