@@ -10,26 +10,33 @@ applySiteName();
 const $ = id => document.getElementById(id);
 const isT = profile.role === "teacher";
 const id = new URLSearchParams(location.search).get("id");
+const preview = new URLSearchParams(location.search).has("preview"); // desde el constructor, sin guardar
 $("g-back").href = isT ? "materiales.html" : "app.html";
 if (document.referrer && new URL(document.referrer).origin === location.origin) $("g-back").onclick = e => { e.preventDefault(); history.back(); };
 
 const stage = $("g-stage");
 let m = null, t = null;
 try {
-  const s = id && await getDoc(doc(db, "materials", id));
-  if (!s?.exists() || !s.data().game) throw new Error("no existe");
-  m = { id: s.id, ...s.data() };
+  if (preview) {
+    m = { id: "preview", ...JSON.parse(sessionStorage.getItem("kc-game-preview") || "null") };
+    if (!m.game) throw new Error("sin vista previa");
+  } else {
+    const s = id && await getDoc(doc(db, "materials", id));
+    if (!s?.exists() || !s.data().game) throw new Error("no existe");
+    m = { id: s.id, ...s.data() };
+  }
   t = templateOf(m.game.template);
   if (!t) throw new Error("plantilla");
 } catch (e) {
   console.error(e);
   $("g-title").textContent = "No se encontró el juego";
-  stage.innerHTML = `<p class="muted">Puede que ya no esté asignado a tu clase.</p>`;
+  stage.innerHTML = `<p class="muted">${preview ? "Vuelve al constructor y presiona ▶ Probar otra vez." : "Puede que ya no esté asignado a tu clase."}</p>`;
   throw e;
 }
 document.title = `Key City · ${m.title}`;
 $("g-title").textContent = m.title;
-$("g-kind").textContent = `${t.icon} ${t.label}${isT ? " · vista previa (no se guarda puntaje)" : ""}`;
+$("g-kind").textContent = `${t.icon} ${t.label}${isT || preview ? " · vista previa (no se guarda puntaje)" : ""}`;
+if (preview) { $("g-back").textContent = "✕ Cerrar"; $("g-back").onclick = e => { e.preventDefault(); window.close(); }; }
 $("g-sub").textContent = "Juegos";
 
 // ---------- Marcador ----------
@@ -49,7 +56,7 @@ async function finish(pct, detail) {
     <p class="muted small" id="g-saved"></p>
     <div class="g-row"><button class="btn btn-primary" id="g-again">🔁 Jugar otra vez</button><a class="btn" href="${$("g-back").href}">Salir</a></div></div>`;
   $("g-again").onclick = start;
-  if (isT) return;
+  if (isT || preview) return;
   try {
     const ref = doc(db, "gameScores", `${m.id}_${user.uid}`);
     const prev = (await getDoc(ref)).data();

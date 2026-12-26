@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Crear juego</title>
+  <!-- precarga:inicio (la escribe kc_build.py) -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://keycity-afb7b-default-rtdb.firebaseio.com">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
+  <link rel="modulepreload" href="js/firebase-config.js?v=8e6d6860">
+  <link rel="modulepreload" href="js/firebase.js?v=c19f1cc2">
+  <link rel="modulepreload" href="js/juegos.js?v=988ad3d1">
+  <link rel="modulepreload" href="js/avatar.js?v=336389a9">
+  <link rel="modulepreload" href="js/buzon.js?v=a659fb61">
+  <link rel="modulepreload" href="js/profe-nav.js?v=16dc5eff">
+  <!-- precarga:fin -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=202370c0">
+  <link rel="stylesheet" href="css/escuela.css?v=97d74fb1">
+  <link rel="stylesheet" href="css/juegos.css?v=efa573fa"><link rel="stylesheet" href="css/profe.css?v=47c696c5">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>Ayuntamiento · Materiales · Crear juego</small></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" href="materiales.html#juegos">← Materiales</a><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
+  </header>
+
+  <main class="container cj">
+    <!-- Paso 1: plantilla -->
+    <section id="cj-pick" hidden>
+      <div class="home-head"><div><h1>🎮 Crear juego</h1><p class="muted">¿Qué tipo de juego quieres armar?</p></div></div>
+      <div id="cj-tpls" class="cj-tpls"></div>
+      <p class="muted small">¿Tu juego está en otra página web? <a href="materiales.html#juegos/enlace">Agrégalo como enlace</a>.</p>
+    </section>
+
+    <!-- Paso 2: constructor -->
+    <section id="cj-build" hidden>
+      <div class="cj-head">
+        <div>
+          <p class="muted small" id="cj-kind"></p>
+          <input id="cj-title" class="cj-title" maxlength="100" placeholder="Nombre del juego" aria-label="Nombre del juego">
+        </div>
+        <div class="cj-head-actions">
+          <button type="button" class="btn" id="cj-preview">▶ Probar</button>
+          <button type="button" class="btn btn-primary" id="cj-save">Guardar</button>
+        </div>
+      </div>
+      <p id="cj-error" class="error"></p>
+
+      <div class="cj-layout">
+        <div class="cj-main">
+          <p class="muted small" id="cj-help"></p>
+          <div id="cj-items" class="cj-items"></div>
+          <div class="cj-add-row">
+            <button type="button" class="btn btn-primary" id="cj-add">➕ Agregar</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="cj-paste">📋 Pegar una lista</button>
+            <span class="muted small" id="cj-count"></span>
+          </div>
+        </div>
+
+        <aside class="cj-side card">
+          <h2>Detalles</h2>
+          <label id="cj-time-wrap" hidden>Tiempo por pregunta
+            <select id="cj-time"><option value="10">10 segundos</option><option value="20" selected>20 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option></select></label>
+          <label>Descripción <textarea id="cj-desc" rows="2" maxlength="400" placeholder="Instrucciones, nivel…"></textarea></label>
+          <label>Libro <select id="cj-book"><option value="">— Ninguno en particular —</option></select></label>
+          <label>Unidad <select id="cj-unit" disabled><option value="">—</option></select></label>
+          <label>Etiquetas <input id="cj-tags" list="cj-tag-list" placeholder="Escribe y presiona Enter" autocomplete="off"></label>
+          <datalist id="cj-tag-list"></datalist>
+          <div id="cj-tag-chips" class="mt-chips"></div>
+          <fieldset><legend>Asignar a mis clases</legend><div id="cj-groups" class="checks"></div></fieldset>
+          <button type="button" class="btn btn-danger btn-sm" id="cj-delete" hidden>Borrar juego</button>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pegar una lista -->
+  <dialog id="paste-dlg" class="kc-dlg">
+    <form id="paste-form" method="dialog">
+      <h2>📋 Pegar una lista</h2>
+      <p class="muted small" id="paste-help"></p>
+      <textarea id="paste-text" rows="8" spellcheck="false"></textarea>
+      <p class="small" id="paste-status"></p>
+      <div class="actions dlg-actions"><span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-primary" value="save" id="paste-ok">Agregar</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/crear-juego.js?v=cc3b4ed0"></script>
+</body>
+</html>

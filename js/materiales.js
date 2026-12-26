@@ -211,7 +211,8 @@ document.querySelector("main").addEventListener("click", e => {
   const t = e.target;
   if (t.closest("[data-new]")) return openEditor(null);
   const o = t.closest("[data-open]"); if (o) return openMaterial(mats.find(m => m.id === o.dataset.open));
-  const ed = t.closest("[data-edit]"); if (ed) return openEditor(mats.find(m => m.id === ed.dataset.edit));
+  const ed = t.closest("[data-edit]");
+  if (ed) { const em = mats.find(m => m.id === ed.dataset.edit); if (em?.game) { location.href = `crear-juego.html?id=${em.id}`; return; } return openEditor(em); }
   const as = t.closest("[data-assign]"); if (as) return openAssign("m", mats.find(m => m.id === as.dataset.assign));
   const ax = t.closest("[data-assign-exam]"); if (ax) return openAssign("e", exams.find(x => x.id === ax.dataset.assignExam));
   const sc = t.closest("[data-scores]"); if (sc) return showScores(mats.find(m => m.id === sc.dataset.scores));
@@ -311,7 +312,12 @@ let editing = null, draftTags = [], newFile = null;
 let gameTpl = ""; // "" = juego externo (enlace); si no, la plantilla de Key City
 $("md-tpls").innerHTML = `<button type="button" class="md-tpl" data-tpl=""><span>🔗</span><b>Enlace externo</b><small>Wordwall, Genially, Educaplay…</small></button>` +
   Object.entries(TEMPLATES).map(([id, t]) => `<button type="button" class="md-tpl" data-tpl="${id}"><span>${t.icon}</span><b>${t.label}</b><small>${t.desc}</small></button>`).join("");
-$("md-tpls").addEventListener("click", e => { const b = e.target.closest("[data-tpl]"); if (b) { gameTpl = b.dataset.tpl; syncGame(); if (gameTpl) $("mg-text").focus(); } });
+$("md-tpls").addEventListener("click", e => {
+  const b = e.target.closest("[data-tpl]");
+  if (!b) return;
+  if (b.dataset.tpl) { location.href = `crear-juego.html?tpl=${b.dataset.tpl}`; return; }
+  gameTpl = ""; syncGame();
+});
 function syncGame() {
   const isGame = $("md-cat").value === "juegos", t = isGame && templateOf(gameTpl);
   $("md-game-pick").hidden = !isGame;
@@ -359,6 +365,7 @@ $("md-cats").addEventListener("click", e => { const b = e.target.closest("[data-
 $("md-cats").addEventListener("dblclick", e => { const b = e.target.closest("[data-cat]"); if (b) { pickCat(b.dataset.cat); goStep2(); } });
 function goStep2() {
   if (!pickedCat) return;
+  if (pickedCat === "juegos") { location.href = "crear-juego.html"; return; } // los juegos tienen su propia pantalla
   const c = catOf(pickedCat);
   $("md-cat").value = pickedCat;
   $("md-title").textContent = `${c.icon} Nuevo material: ${c.label}`;
@@ -504,4 +511,15 @@ $("md-delete").onclick = async () => {
   } catch (err) { $("md-error").textContent = "No se pudo borrar (" + (err.code || err.message) + ")."; }
 };
 
-load().catch(err => { console.error(err); $("mt-grid").innerHTML = `<p class="error">No se pudo cargar la biblioteca (${esc(err.code || err.message)}).</p>`; });
+// #juegos → abre esa pestaña; #juegos/enlace → agregar un juego de otra página
+const [hTab, hAct] = decodeURIComponent(location.hash.slice(1)).split("/");
+if (CATS.some(c => c.id === hTab)) tab = hTab;
+load().then(() => {
+  if (hTab === "juegos" && hAct === "enlace") {
+    openEditor(null); pickedCat = "juegos";
+    const c = catOf("juegos");
+    $("md-cat").value = "juegos"; $("md-title").textContent = `${c.icon} Nuevo material: ${c.label}`;
+    gameTpl = ""; $("md-kind").value = "link"; syncKind(); syncGame(); showStep(2); $("md-name").focus();
+    history.replaceState(null, "", "#juegos");
+  }
+}).catch(err => { console.error(err); $("mt-grid").innerHTML = `<p class="error">No se pudo cargar la biblioteca (${esc(err.code || err.message)}).</p>`; });
