@@ -3,7 +3,7 @@
 // El alumno guarda su puntaje en gameScores/{juego}_{alumno} (mejor, último y veces).
 import { db, requireRole, applySiteName, esc } from "./firebase.js?v=c19f1cc2";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { templateOf, shuffle, scramble, same, LIVE_COLORS, LIVE_SHAPES } from "./juegos.js?v=1c84b6a0";
+import { templateOf, shuffle, scramble, same, LIVE_COLORS, LIVE_SHAPES } from "./juegos.js?v=988ad3d1";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 applySiteName();

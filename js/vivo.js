@@ -1,4 +1,4 @@
-// Juego en vivo tipo Kahoot (Realtime Database).
+// Juego en vivo: competencia en tiempo real (Realtime Database).
 //   live/{clase}             → { gameId, title, host, hostName, state: lobby|question|reveal|podium, q, total, time,
 //                                question: { q, options }, startAt, correct, counts, podium }
 //   livePlayers/{clase}/{uid} → { name, score, last: { ok, pts } }
@@ -7,7 +7,7 @@
 import { app, db, requireRole, applySiteName, esc, ownerOf } from "./firebase.js?v=c19f1cc2";
 import { doc, getDoc, getDocs, collection, query, where, updateDoc, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { getDatabase, ref, set, update, get, remove, onValue, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { LIVE_COLORS, LIVE_SHAPES, livePoints, PODIUM_COINS } from "./juegos.js?v=1c84b6a0";
+import { LIVE_COLORS, LIVE_SHAPES, livePoints, PODIUM_COINS } from "./juegos.js?v=988ad3d1";
 
 const { user, profile } = await requireRole(["student", "teacher"]);
 applySiteName();

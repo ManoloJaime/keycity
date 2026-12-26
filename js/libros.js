@@ -247,9 +247,9 @@ $("units").addEventListener("click", async e => {
 let dlgCtx = null;
 const HINTS = {
   material: "Comparte el archivo de Drive como “Cualquier persona con el enlace”. PDFs, Docs y presentaciones se abren dentro de Key City.",
-  video: "YouTube o Drive. Se reproduce dentro de Key City.",
+  video: "Enlace a un video en línea. Se reproduce dentro de Key City.",
   audio: "Drive o un enlace directo a .mp3.",
-  game: "Para que el juego se abra dentro de Key City, usa el enlace de “Insertar / Embed” (Wordwall, Quizlet, Genially, LearningApps…). Si no, se abrirá en otra pestaña."
+  game: "Para que el juego se abra dentro de Key City, usa el enlace de “Insertar / Embed” que te da la página del juego. Si no, se abrirá en otra pestaña."
 };
 
 function syncDialogType() {

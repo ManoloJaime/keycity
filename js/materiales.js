@@ -8,7 +8,7 @@ import {
   collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { mountTeacherNav } from "./profe-nav.js?v=16dc5eff";
-import { TEMPLATES, templateOf, parseItems, itemsToText, checkItems } from "./juegos.js?v=1c84b6a0";
+import { TEMPLATES, templateOf, parseItems, itemsToText, checkItems } from "./juegos.js?v=988ad3d1";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
@@ -309,7 +309,7 @@ async function copyExam(x, picked) {
 $("md-cat").innerHTML = CATS.map(c => `<option value="${c.id}">${c.icon} ${c.label}</option>`).join("");
 let editing = null, draftTags = [], newFile = null;
 let gameTpl = ""; // "" = juego externo (enlace); si no, la plantilla de Key City
-$("md-tpls").innerHTML = `<button type="button" class="md-tpl" data-tpl=""><span>🔗</span><b>Enlace externo</b><small>Wordwall, Genially, Educaplay…</small></button>` +
+$("md-tpls").innerHTML = `<button type="button" class="md-tpl" data-tpl=""><span>🔗</span><b>Enlace externo</b><small>Un juego hecho en otra página web</small></button>` +
   Object.entries(TEMPLATES).map(([id, t]) => `<button type="button" class="md-tpl" data-tpl="${id}"><span>${t.icon}</span><b>${t.label}</b><small>${t.desc}</small></button>`).join("");
 $("md-tpls").addEventListener("click", e => { const b = e.target.closest("[data-tpl]"); if (b) { gameTpl = b.dataset.tpl; syncGame(); if (gameTpl) $("mg-text").focus(); } });
 function syncGame() {
@@ -414,7 +414,7 @@ $("md-file").onchange = async () => {
   const f = $("md-file").files[0];
   $("md-file").value = "";
   if (!f) return;
-  if (f.size > MAX_FILE) { $("md-error").textContent = `El archivo pesa ${(f.size / 1024 / 1024).toFixed(1)} MB; el máximo es 700 KB. Para archivos grandes súbelo a Google Drive y usa el enlace.`; return; }
+  if (f.size > MAX_FILE) { $("md-error").textContent = `El archivo pesa ${(f.size / 1024 / 1024).toFixed(1)} MB; el máximo es 700 KB. Para archivos grandes, súbelo a tu nube y usa el enlace.`; return; }
   const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
   newFile = { name: f.name.slice(0, 120), type: (f.type || "application/octet-stream").slice(0, 100), size: f.size, data };
   $("md-file-name").textContent = `${newFile.name} (${Math.max(1, Math.round(f.size / 1024))} KB)`;

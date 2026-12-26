@@ -38,7 +38,7 @@ export const TEMPLATES = {
     min: 3, max: 12
   },
   vivo: {
-    icon: "🏆", label: "Juego en vivo (tipo Kahoot)",
+    icon: "🏆", label: "Juego en vivo",
     desc: "Lo lanzas a una clase y compiten en tiempo real desde sus cuentas. También sirve para practicar solos.",
     help: "Una pregunta por línea: la pregunta y de 2 a 4 respuestas separadas con |. Marca la correcta con *.",
     example: "What color is the sky? | *blue | red | green | yellow\nHow do you say \"gato\"? | dog | *cat | cow\nShe ___ a teacher. | *is | are | am",
@@ -122,7 +122,7 @@ export function scramble(a) {
 export const same = (x, y) => norm(x) === norm(y);
 const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
 
-// Colores y figuras del juego en vivo (como Kahoot)
+// Colores y figuras de las respuestas del juego en vivo
 export const LIVE_COLORS = ["#e21b3c", "#1368ce", "#d89e00", "#26890c"];
 export const LIVE_SHAPES = ["▲", "◆", "●", "■"];
 // Puntos por respuesta correcta: 500 por acertar + hasta 500 por rapidez
