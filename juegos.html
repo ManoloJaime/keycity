@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Salón de juegos</title>
+  <!-- precarga:inicio (la escribe kc_build.py) -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://keycity-afb7b-default-rtdb.firebaseio.com">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
+  <link rel="modulepreload" href="js/firebase-config.js?v=8e6d6860">
+  <link rel="modulepreload" href="js/firebase.js?v=f03801f4">
+  <link rel="modulepreload" href="js/i18n-profe.js?v=38bac0d4">
+  <link rel="modulepreload" href="js/juegos.js?v=988ad3d1">
+  <!-- precarga:fin -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=202370c0">
+  <link rel="stylesheet" href="css/juegos.css?v=5807fd1f"><link rel="stylesheet" href="css/profe.css?v=cb17dadd">
+</head>
+<body class="game-page salon-page">
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>Salón de juegos</small></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" href="plaza.html">← La Plaza</a></div>
+  </header>
+  <main class="salon-wrap">
+    <div class="salon-head"><div class="imp-logo">🎮</div><div><h1>Salón de juegos</h1><p class="muted">Juega con tu clase y practica inglés.</p></div>
+      <label id="sl-class-wrap" class="sl-class" hidden>Clase <select id="sl-class"></select></label></div>
+    <div id="sl-main" class="salon-grid"><p class="muted">Cargando…</p></div>
+    <h2 class="salon-h2">🎲 Juegos de tu clase</h2>
+    <div id="sl-games" class="salon-list"><p class="muted">Cargando…</p></div>
+  </main>
+  <script type="module" src="js/i18n.js?v=7876ecd0"></script>
+  <script type="module" src="js/salon.js?v=c3058b0b"></script>
+</body>
+</html>

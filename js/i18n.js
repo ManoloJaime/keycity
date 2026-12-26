@@ -131,6 +131,38 @@ const EN = {
   "Ese GIF pesa más de 5 MB. Busca uno más ligero.": "That GIF is bigger than 5 MB. Find a lighter one.", "No se pudo abrir esa imagen.": "That image couldn't be opened.",
   "¿Borrar esta imagen?": "Delete this image?", "Ya no hay espacio en este navegador. Borra alguna imagen.": "There's no more space in this browser. Delete an image.",
   "Este navegador no puede mover los GIF: se verá quieto. Prueba con Chrome o Edge.": "This browser can't animate GIFs: it will look still. Try Chrome or Edge.",
+  // ---- Puertas, Salón de juegos y El Impostor ----
+  "🚪 Entrar a la Biblioteca": "🚪 Enter the Library", "🚪 Entrar al Salón de juegos": "🚪 Enter the Game Room", "🚪 Entrar a La Escuela": "🚪 Enter the School", "🚪 Entrar a La Tienda": "🚪 Enter the Shop",
+  "Salón de juegos": "Game Room", "← Salón de juegos": "← Game Room", "← La Plaza": "← The Plaza", "Salón de juegos · El Impostor": "Game Room · The Impostor",
+  "Key City · Salón de juegos": "Key City · Game Room", "Key City · El Impostor": "Key City · The Impostor", "Juega con tu clase y practica inglés.": "Play with your class and practice English.",
+  "El Impostor": "The Impostor", "Todos tienen la misma palabra secreta en inglés… menos uno. Da pistas, discute y vota.": "Everyone has the same secret word in English… except one. Give clues, discuss and vote.",
+  "Nadie está jugando ahora": "Nobody is playing right now", "🔒 Se abre cuando tu profe abre La Plaza": "🔒 It opens when your teacher opens The Plaza", "Jugar": "Play",
+  "Cuando tu profe lance uno, entras desde aquí.": "When your teacher launches one, you join from here.", "No hay juego en vivo ahora": "There's no live game right now",
+  "La Estación": "The Station", "Misiones en inglés, un impostor que sabotea y reuniones de emergencia.": "Missions in English, an impostor who sabotages and emergency meetings.",
+  "🎲 Juegos de tu clase": "🎲 Your class's games", "Tu profe todavía no te asigna juegos.": "Your teacher hasn't assigned you games yet.", "No se pudieron cargar los juegos.": "The games couldn't be loaded.",
+  "👥 Jugadores": "👥 Players", "💬 Chat": "💬 Chat", "(in English!)": "(in English!)", "Nadie todavía.": "Nobody yet.", "Write in English…": "Write in English…",
+  "¿Con qué clase quieres jugar?": "Which class do you want to play with?", "Todos reciben la misma": "Everyone gets the same", "palabra secreta en inglés": "secret word in English",
+  "… menos uno:": "… except one:", "el impostor": "the impostor", "Por turnos, cada quien da una": "Taking turns, each person gives a", "pista en inglés": "clue in English",
+  "sobre la palabra (sin decirla).": "about the word (without saying it).", "Discutan en el chat y": "Discuss in the chat and", "voten": "vote",
+  "por quien crean que es el impostor.": "for who you think the impostor is.", "Si lo atrapan, ¡todavía puede ganar si": "If they catch them, they can still win if they",
+  "adivina la palabra": "guess the word", "🎮 Crear partida": "🎮 Create game", "🔒 Se puede jugar cuando tu profe abre La Plaza.": "🔒 You can play when your teacher opens The Plaza.",
+  "Se necesitan al menos 3 jugadores de tu clase.": "You need at least 3 players from your class.", "Se necesitan al menos 3 jugadores.": "You need at least 3 players.",
+  "🎛️ Tú diriges la partida": "🎛️ You're running the game", "Terminar partida": "End game", "¿Terminar la partida para todos?": "End the game for everyone?", "(profe)": "(teacher)",
+  "Sala de espera": "Waiting room", "Tema de las palabras": "Word topic", "Pistas por jugador": "Clues per player", "▶ Empezar ronda": "▶ Start round",
+  "Básico": "Basic", "Intermedio": "Intermediate", "Avanzado": "Advanced", "⏳ Entrarás en la siguiente ronda.": "⏳ You'll join in the next round.",
+  "¡Eres el IMPOSTOR!": "You're the IMPOSTOR!", "Tema:": "Topic:", ". No sabes la palabra: escucha las pistas y disimula.": ". You don't know the word: listen to the clues and blend in.",
+  "No sabes la palabra: escucha las pistas y disimula.": "You don't know the word: listen to the clues and blend in.", "🔑 Tu palabra secreta:": "🔑 Your secret word:",
+  "Da pistas en inglés sin decirla. ¡Encuentra al impostor!": "Give clues in English without saying it. Find the impostor!", "👀 Solo tú lo ves: la palabra es": "👀 Only you see this: the word is",
+  "y el impostor es": "and the impostor is", "✏️ ¡Tu turno! Escribe una pista en inglés": "✏️ Your turn! Write a clue in English", "Enviar pista": "Send clue",
+  "One word or a short phrase…": "One word or a short phrase…", "Tu pista": "Your clue", "Turno de": "Turn:", "🗳️ ¡A votar! Discutan en el chat": "🗳️ Time to vote! Discuss in the chat",
+  "¿Quién es el impostor?": "Who is the impostor?", "🤷 No sé (saltar)": "🤷 I don't know (skip)", "✅ Ya votaste. Esperando a los demás…": "✅ You voted. Waiting for the others…",
+  "Los jugadores están votando…": "The players are voting…", "Votos:": "Votes:", "Última oportunidad: ¿cuál era la palabra secreta?": "Last chance: what was the secret word?",
+  "El impostor intenta adivinar la palabra…": "The impostor is trying to guess the word…", "¡Ganó la tripulación!": "The crew wins!", "¡Ganó el impostor!": "The impostor wins!",
+  "🏆 ¡Ganaste esta ronda!": "🏆 You won this round!", "😅 Esta vez no…": "😅 Not this time…", "El impostor era": "The impostor was", "y la palabra era": "and the word was",
+  "Lo atraparon, pero adivinó la palabra. 😮": "They caught them, but they guessed the word. 😮", "Nadie fue expulsado (empate o se saltaron).": "Nobody was voted out (tie or skipped).",
+  "▶ Otra ronda": "▶ Another round", "Espera la siguiente ronda…": "Wait for the next round…", "Partida de": "Game by", "Espera a que": "Wait for", "empiece…": "to start…",
+  "🙅 Esa pista tiene palabras no permitidas.": "🙅 That clue has words that aren't allowed.", "No puedes usar la palabra secreta en tu pista. 😉": "You can't use the secret word in your clue. 😉",
+  "Lo atraparon y no adivinó": "They caught them and they didn't guess", "dijo": "they said", "Votaron por": "They voted for", ", pero era inocente.": ", but they were innocent.",
   // ---- Buzón ----
   "Mensajes con tu profe": "Messages with your teacher", "Solo tú y tu profe ven esta conversación": "Only you and your teacher can see this conversation",
   "Todavía no hay mensajes. Escribe el primero.": "No messages yet. Write the first one.", "Escribe a tu profe…": "Write to your teacher…", "Mensaje": "Message",
@@ -141,6 +173,10 @@ const EN = {
 
 // Textos con números o nombres
 const PATTERNS = [
+  [/^Ronda (\d+) · pista (\d+) de (\d+)$/, "Round $1 · clue $2 of $3"], [/^Turno de (.+)…$/, "$1's turn…"], [/^Faltan (\d+) para empezar\.$/, "$1 more needed to start."],
+  [/^(\d+) jugador(es)? · tema:$/, (m, n) => `${n} ${n === "1" ? "player" : "players"} · topic:`], [/^🟢 Sala abierta · (\d+) jugador(es)?$/, (m, n) => `🟢 Room open · ${n} ${n === "1" ? "player" : "players"}`],
+  [/^🎮 Partida en curso · (\d+) jugador(es)?$/, (m, n) => `🎮 Game in progress · ${n} ${n === "1" ? "player" : "players"}`], [/^🎯 ¡Atraparon a$/, "🎯 They caught"],
+  [/^🟢 ¡Hay un juego en vivo! “(.+)”$/, "🟢 There's a live game! “$1”"],
   [/^Grupo (.+)$/, "Group $1"],
   [/^📝 Examen · (.+)$/, "📝 Exam · $1"], [/^🎯 Práctica · (.+)$/, "🎯 Practice · $1"],
   [/^(\d+) de (\d+)$/, "$1 of $2"],
@@ -221,7 +257,7 @@ export async function applyLanguage(lang, role = "student") {
   started = true;
   if (role === "teacher") {
     // Páginas del maestro: diccionario más grande (se carga solo si hace falta)
-    const p = await import("./i18n-profe.js?v=4093d306");
+    const p = await import("./i18n-profe.js?v=38bac0d4");
     DICT = { ...EN, ...p.EN_PROFE }; PATS = [...p.PATTERNS_PROFE, ...PATTERNS]; SKIPSEL = SKIP + "," + p.SKIP_PROFE;
   }
   const t = tr(document.title); if (t) document.title = t.trim();

@@ -45,6 +45,15 @@ const hasContact = t => CONTACT.test(t);
 const WALK = { x0: 40, x1: 960, y0: 345, y1: 560 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// Puertas de los edificios (coordenadas 1000 × 600): al acercarse aparece "Entrar"
+const DOORS = [
+  { id: "library", x: 135, x0: 20, x1: 250, name: "a la Biblioteca", icon: "📚", student: "app.html", teacher: "materiales.html" },
+  { id: "games", x: 290, x0: 240, x1: 340, name: "al Salón de juegos", icon: "🎮", student: "juegos.html", teacher: "juegos.html" },
+  { id: "school", x: 500, x0: 330, x1: 670, name: "a La Escuela", icon: "🏫", student: "escuela.html", teacher: "profe-examenes.html" },
+  { id: "shop", x: 710, x0: 660, x1: 760, name: "a La Tienda", icon: "🛍️", student: "tienda.html", teacher: "tienda.html" }
+];
+const DOOR_Y = 352, NEAR = 55;
+
 // ================= Estado =================
 let offset = 0;
 onValue(ref(rtdb, ".info/serverTimeOffset"), s => (offset = s.val() || 0));
@@ -108,7 +117,7 @@ function placeAvatar(id, p) {
     swapAvatar(el.querySelector(".fig"), avatarHtml(look, !!p.teacher, dir, true, sit)); // sin parpadeo
     warmAvatar(look, !!p.teacher); // las demás direcciones y poses, en segundo plano
   }
-  if (id === uid) { mySit = sit; updateSitBtn(); }
+  if (id === uid) { mySit = sit; updateSitBtn(); checkDoor(p, secs); }
   if (dist > 1) {
     el.classList.add("walking");
     clearTimeout(el._wt);
@@ -310,12 +319,37 @@ function applyState() {
   if (ends.length) recheckTimer = setTimeout(applyState, Math.min(...ends) - t + 500);
 }
 
-// Caminar: toca el piso
+// ================= Puertas =================
+let doorTimer = 0;
+function checkDoor(p, secs) {
+  clearTimeout(doorTimer);
+  $("door-prompt").hidden = true;
+  doorTimer = setTimeout(() => {
+    const d = DOORS.find(d => Math.abs(p.x - d.x) <= NEAR && p.y <= DOOR_Y + 30);
+    const b = $("door-prompt");
+    if (!d || !inRoom) { b.hidden = true; return; }
+    b.dataset.href = isT ? d.teacher : d.student;
+    b.textContent = `🚪 Entrar ${d.name}`;
+    b.style.left = `${d.x / 10}%`;
+    b.hidden = false;
+  }, Math.max(0, secs * 1000));
+}
+$("door-prompt").addEventListener("click", async e => {
+  e.stopPropagation();
+  const href = e.currentTarget.dataset.href;
+  e.currentTarget.disabled = true;
+  await exitAsPlayer().catch(() => {});
+  location.href = href;
+});
+
+// Caminar: toca el piso (o un edificio: camina hasta su puerta)
 $("room").addEventListener("click", e => {
-  if (!inRoom || e.target.closest(".room-overlay, .chat-drawer")) return;
+  if (!inRoom || e.target.closest(".room-overlay, .chat-drawer, .door-prompt")) return;
   const r = $("room").getBoundingClientRect();
-  const x = Math.round(clamp(((e.clientX - r.left) / r.width) * 1000, WALK.x0, WALK.x1));
-  const y = Math.round(clamp(((e.clientY - r.top) / r.height) * 600, WALK.y0, WALK.y1));
+  const vx = ((e.clientX - r.left) / r.width) * 1000, vy = ((e.clientY - r.top) / r.height) * 600;
+  const door = vy < WALK.y0 - 10 ? DOORS.find(d => vx >= d.x0 && vx <= d.x1) : null;
+  const x = Math.round(door ? door.x : clamp(vx, WALK.x0, WALK.x1));
+  const y = Math.round(door ? DOOR_Y : clamp(vy, WALK.y0, WALK.y1));
   const me = els.get(uid);
   const here = me ? currentPos(me) : { x, y };
   const fromX = here.x, fromY = here.y;

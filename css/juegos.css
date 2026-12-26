@@ -183,3 +183,96 @@ button.cj-chip:hover { background: #e7e0d2; }
 .cj-ok { position: absolute; top: -.75em; right: .5em; background: var(--qc); color: #fff; font-size: .72rem; font-weight: 800; padding: .05em .5em; border-radius: 99px; }
 .cj-add-row { display: flex; gap: .6em; align-items: center; flex-wrap: wrap; margin-top: .9em; }
 @media (max-width: 900px) { .cj-layout { grid-template-columns: 1fr; } .cj-side { position: static; } .cj-answers { grid-template-columns: 1fr; } }
+
+/* ---------- Salón de juegos ---------- */
+.salon-page { background: radial-gradient(circle at 20% 0%, #5a2bb0, #23103f 60%); min-height: 100vh; color: #fff; }
+.salon-page .topbar, .imp-page .topbar { background: rgba(0,0,0,.25); }
+.salon-wrap { max-width: 1050px; margin: 0 auto; padding: 1.4rem 1rem 3rem; }
+.salon-head { display: flex; align-items: center; gap: 1em; flex-wrap: wrap; margin-bottom: 1.2em; }
+.salon-head h1 { margin: 0; color: #ffc83d; font-size: 2.4rem; }
+.salon-head p { margin: 0; color: #d9ccf5 !important; }
+.sl-class { margin-left: auto; color: #fff; font-weight: 700; }
+.sl-class select { width: auto; margin: 0 0 0 .4em; }
+.imp-logo { font-size: 3rem; line-height: 1; filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)); }
+.salon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.salon-card { display: flex; flex-direction: column; gap: .4em; padding: 1.3em; border-radius: 22px; color: #fff; text-decoration: none; position: relative; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35); transition: transform .25s cubic-bezier(.34,1.56,.64,1); border: 3px solid rgba(255,255,255,.12); }
+a.salon-card:hover { transform: translateY(-5px) rotate(-.5deg); }
+.salon-card.imp { background: linear-gradient(140deg, #e21b3c, #7a0d2f); }
+.salon-card.live { background: linear-gradient(140deg, #1368ce, #46178f); }
+.salon-card.soon { background: linear-gradient(140deg, #26303f, #10151e); opacity: .85; }
+.salon-card.off { opacity: .7; }
+.sc-ico { font-size: 2.6rem; }
+.salon-card b { font-size: 1.35rem; }
+.salon-card small { opacity: .9; line-height: 1.4; }
+.sc-state { font-size: .85rem; font-weight: 800; background: rgba(0,0,0,.22); border-radius: 99px; padding: .25em .8em; align-self: flex-start; margin-top: auto; }
+.salon-card .btn { align-self: flex-start; }
+.salon-h2 { color: #ffc83d; margin: 1.8em 0 .6em; }
+.salon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .7rem; }
+.salon-list .muted, .salon-grid .muted { color: #d9ccf5 !important; }
+.salon-game { display: grid; grid-template-columns: auto 1fr; column-gap: .7em; align-items: center; padding: .8em 1em; border-radius: 16px; background: rgba(255,255,255,.1); color: #fff; text-decoration: none; border: 2px solid rgba(255,255,255,.12); }
+.salon-game:hover { background: rgba(255,255,255,.18); }
+.salon-game span { font-size: 1.8rem; grid-row: span 2; }
+.salon-game small { opacity: .75; }
+
+/* ---------- El Impostor ---------- */
+.imp-page { background: radial-gradient(circle at 80% 0%, #3b1060, #120a24 65%); min-height: 100vh; color: #fff; }
+.imp-wrap { max-width: 1200px; margin: 0 auto; padding: 1.2rem 1rem 3rem; display: grid; grid-template-columns: 1fr 320px; gap: 1.2rem; align-items: start; }
+.imp-wrap:has(.imp-side[hidden]) { grid-template-columns: 1fr; max-width: 760px; }
+.imp-stage { display: flex; flex-direction: column; gap: 1rem; }
+.imp-card { background: #fff; color: #23263a; border-radius: 22px; padding: 1.6em 1.4em; box-shadow: 0 14px 40px rgba(0,0,0,.35); text-align: center; display: flex; flex-direction: column; align-items: center; gap: .5em; }
+.imp-card h1 { margin: .1em 0; } .imp-card h2 { margin: .3em 0; font-size: 1.3rem; }
+.imp-hero .imp-logo { font-size: 4rem; }
+.imp-how { text-align: left; max-width: 470px; line-height: 1.5; }
+.imp-go { font-size: 1.15rem; padding: .7em 1.6em; }
+.imp-pick { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; }
+.imp-hostbar { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,.1); border-radius: 14px; padding: .5em .9em; font-weight: 800; }
+.imp-hostbar .btn-ghost, .imp-page .btn-ghost { color: #fff; border-color: rgba(255,255,255,.6); }
+.imp-by { margin: 0; color: #cdbdf0 !important; }
+.imp-setup { display: flex; gap: .8em; flex-wrap: wrap; justify-content: center; }
+.imp-setup label { text-align: left; }
+.imp-setup select { width: auto; }
+.imp-role { border-radius: 18px; padding: 1em 1.2em; font-size: 1.15rem; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.3); animation: g-pop .4s cubic-bezier(.34,1.56,.64,1); }
+.imp-role b { font-size: 1.5rem; }
+.imp-role.crew { background: linear-gradient(135deg, #26890c, #0f5c3a); }
+.imp-role.imp { background: linear-gradient(135deg, #e21b3c, #7a0d2f); }
+.imp-role.wait { background: rgba(255,255,255,.12); }
+.imp-role.host { background: rgba(255,200,61,.18); border: 2px dashed #ffc83d; font-size: 1rem; }
+.imp-q { display: flex; justify-content: space-between; align-items: center; width: 100%; font-weight: 800; color: #6b5c8f; gap: 1em; }
+.imp-timer { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #23103f; color: #ffc83d; font-size: 1.35rem; font-weight: 800; flex: none; }
+.imp-timer.low { background: #e21b3c; color: #fff; }
+.imp-clueform { display: flex; gap: .5em; width: 100%; max-width: 480px; }
+.imp-clueform input { flex: 1; margin: 0; font-size: 1.15rem; }
+.imp-clues { width: 100%; display: flex; flex-direction: column; gap: .35em; margin-top: .4em; text-align: left; }
+.imp-crow { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; padding: .35em .5em; border-radius: 12px; background: #f6f2fb; }
+.imp-crow.gone { opacity: .45; }
+.imp-crow > b { min-width: 7em; }
+.imp-clue { background: #46178f; color: #fff; border-radius: 10px; padding: .2em .7em; font-weight: 700; }
+.imp-clue.empty { background: #e4dcf2; color: #9a8fb3; }
+.imp-dot { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c); color: #fff; font-weight: 800; font-size: .85rem; flex: none; }
+.imp-votes, .imp-opts { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; }
+.imp-vbtn, .imp-obtn { display: inline-flex; align-items: center; gap: .45em; border: 2px solid #ddd3ee; border-radius: 14px; background: #fff; padding: .55em 1em; font: inherit; font-weight: 800; cursor: pointer; transition: transform .15s; }
+.imp-vbtn:hover, .imp-obtn:hover { transform: translateY(-2px); border-color: #46178f; }
+.imp-vbtn.skip { color: #6b5c8f; }
+.imp-obtn { font-size: 1.2rem; padding: .7em 1.3em; }
+.imp-voted { font-weight: 800; color: #16794a; }
+.imp-result.crew { background: linear-gradient(#e3f6e9, #fff 40%); } .imp-result.imp { background: linear-gradient(#fde8e4, #fff 40%); }
+.imp-you { font-size: 1.3rem; font-weight: 800; margin: 0; }
+.imp-tally { display: flex; gap: .4em; flex-wrap: wrap; justify-content: center; }
+.imp-tally > span { background: #f1ecf8; border-radius: 99px; padding: .2em .7em; font-weight: 700; font-size: .9rem; }
+.imp-side { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.12); border-radius: 20px; padding: 1em; position: sticky; top: 1em; }
+.imp-side h2 { font-size: 1.05rem; margin: .2em 0 .5em; color: #ffc83d; }
+.imp-side h2 small { color: #cdbdf0 !important; font-weight: 600; }
+.imp-players { display: flex; flex-direction: column; gap: .3em; margin-bottom: 1em; }
+.imp-pl { display: flex; align-items: center; gap: .5em; padding: .3em .5em; border-radius: 10px; background: rgba(255,255,255,.06); }
+.imp-pl.me { background: rgba(255,200,61,.18); }
+.imp-pl.wait { opacity: .55; }
+.imp-pl .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-chat { height: 220px; overflow-y: auto; background: rgba(0,0,0,.25); border-radius: 12px; padding: .5em .7em; font-size: .92rem; }
+.imp-chat p { margin: .2em 0; } .imp-chat p.me b { color: #ffc83d; }
+.imp-chat-form { display: flex; gap: .4em; margin-top: .5em; }
+.imp-chat-form input { flex: 1; margin: 0; }
+.imp-quick { display: flex; flex-wrap: wrap; gap: .3em; margin-top: .5em; }
+.imp-qbtn { border: 0; border-radius: 99px; padding: .25em .7em; font: inherit; font-size: .78rem; font-weight: 700; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
+.imp-qbtn:hover { background: rgba(255,255,255,.25); }
+@media (max-width: 900px) { .imp-wrap { grid-template-columns: 1fr; } .imp-side { position: static; } }
