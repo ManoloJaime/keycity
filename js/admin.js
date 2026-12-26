@@ -1,5 +1,5 @@
 import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, isMainAdmin, ownerOf, ADMIN_UIDS } from "./firebase.js?v=c19f1cc2";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=1a9d7a0b";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=16dc5eff";
 import { openThread, openStaffThread, rtdb, fmtTime, nameTag } from "./buzon.js?v=a659fb61";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet, set as dbSet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -45,6 +45,7 @@ const ADMIN_VIEWS = ["maestros", "escuela"];
 const SUB = { clases: "Mis clases", clase: "Mis clases", horario: "Horario", perfil: "Mi perfil", alumnos: "Alumnos", extras: "Extras", mensajes: "Mensajes", maestros: "Maestros", escuela: "Escuela" };
 function route() {
   let [view, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (view === "extras") { location.replace("materiales.html"); return; } // Extras ahora es Materiales
   if (!VIEWS.includes(view) || (ADMIN_VIEWS.includes(view) && !ADMIN)) { if (location.hash) history.replaceState(null, "", "#clases"); view = "clases"; }
   VIEWS.forEach(v => ($(`view-${v}`).hidden = v !== view));
   setNavActive(view === "clase" ? "clases" : view);

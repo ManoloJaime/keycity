@@ -106,12 +106,27 @@ document.querySelector("main").addEventListener("click", e => {
   const [kind, id] = b.dataset.open.split(":");
   const it = (kind === "b" ? items : extras).find(x => x.id === id);
   if (it.type === "practice") { location.href = `examen.html?id=${encodeURIComponent(it.examId)}`; return; }
+  if (it.file) { openFile(it); return; }
   const src = it.type === "game" ? (GAME_EMBED.test(it.url) ? it.url : null) : embedUrl(it.url);
   if (!src) { window.open(it.url, "_blank", "noopener"); return; }
   $("viewer-title").textContent = it.title;
-  $("viewer-open").href = it.url;
+  $("viewer-open").href = it.url; $("viewer-open").removeAttribute("download");
   frame.src = src;
   viewer.showModal();
 });
+// Archivo subido a Materiales (se guarda aparte, en materialFiles)
+async function openFile(it) {
+  $("viewer-title").textContent = it.title;
+  try {
+    const f = await getDoc(doc(db, "materialFiles", it.id));
+    const data = f.data()?.data;
+    if (!data) throw new Error("no encontrado");
+    const url = URL.createObjectURL(await (await fetch(data)).blob());
+    if (/^(image|audio|video)\/|pdf/.test(it.file.type)) {
+      $("viewer-open").href = url; $("viewer-open").download = it.file.name;
+      frame.src = url; viewer.showModal();
+    } else Object.assign(document.createElement("a"), { href: url, download: it.file.name }).click();
+  } catch (e) { console.error(e); alert("No se pudo abrir el archivo. Avísale a tu profe."); }
+}
 $("viewer-close").onclick = () => viewer.close();
 viewer.addEventListener("close", () => { frame.src = "about:blank"; });

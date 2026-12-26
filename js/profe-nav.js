@@ -16,9 +16,9 @@ const MAIN = [
 const TOOLS = [
   { id: "mensajes", icon: "💬", label: "Mensajes", href: "admin.html#mensajes" },
   { id: "libros", icon: "📖", label: "Libros", href: "libros.html" },
+  { id: "materiales", icon: "📚", label: "Materiales", href: "materiales.html" },
   { id: "examenes", icon: "📝", label: "Exámenes", href: "profe-examenes.html" },
   { id: "alumnos", icon: "👥", label: "Alumnos", href: "admin.html#alumnos" },
-  { id: "extras", icon: "📎", label: "Extras", href: "admin.html#extras" },
   { id: "envivo", icon: "📹", label: "En vivo", href: "envivo.html" },
   { id: "tienda", icon: "🛍️", label: "La Tienda", href: "tienda.html" }
 ];

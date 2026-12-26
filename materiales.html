@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Materiales (profesor)</title>
+  <!-- precarga:inicio (la escribe kc_build.py) -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://keycity-afb7b-default-rtdb.firebaseio.com">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
+  <link rel="modulepreload" href="js/firebase-config.js?v=8e6d6860">
+  <link rel="modulepreload" href="js/firebase.js?v=c19f1cc2">
+  <link rel="modulepreload" href="js/avatar.js?v=336389a9">
+  <link rel="modulepreload" href="js/buzon.js?v=a659fb61">
+  <link rel="modulepreload" href="js/profe-nav.js?v=16dc5eff">
+  <!-- precarga:fin -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=7d3ddd2a">
+  <link rel="stylesheet" href="css/escuela.css?v=97d74fb1">
+  <link rel="stylesheet" href="css/profe.css?v=53bee473">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small>Ayuntamiento · Materiales</small></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" href="admin.html">← Panel</a><button id="logout" class="btn btn-ghost btn-sm">Salir</button></div>
+  </header>
+
+  <main class="container">
+    <div class="home-head">
+      <div><h1>Materiales</h1><p class="muted" id="mt-sub">La biblioteca de la escuela: todos los maestros pueden sumar materiales y asignarlos a sus clases.</p></div>
+      <button type="button" class="icon-round add" id="new-mat" aria-label="Agregar material" title="Agregar material">+</button>
+    </div>
+
+    <nav class="mt-tabs" id="mt-tabs" role="tablist" aria-label="Tipo de material"></nav>
+
+    <div class="mt-filters card">
+      <input id="f-q" type="search" placeholder="🔎 Buscar por título, descripción o etiqueta…" aria-label="Buscar">
+      <select id="f-book" aria-label="Libro"><option value="">Todos los libros</option></select>
+      <select id="f-unit" aria-label="Unidad" disabled><option value="">Todas las unidades</option></select>
+      <select id="f-who" aria-label="Mostrar">
+        <option value="">Toda la biblioteca</option>
+        <option value="mine">Los que yo subí</option>
+        <option value="assigned">Asignados a mis clases</option>
+      </select>
+      <div id="f-tags" class="mt-tagcloud" aria-label="Etiquetas"></div>
+    </div>
+
+    <p id="mt-count" class="muted small"></p>
+    <div id="mt-grid" class="mt-grid"><p class="muted">Cargando…</p></div>
+
+    <section id="kc-exams" hidden>
+      <h2 class="mt-h2">📝 Exámenes y prácticas de Key City</h2>
+      <p class="muted small">Se crean y califican en <a href="profe-examenes.html">Exámenes</a>. Desde aquí puedes asignarlos a tus clases.</p>
+      <div id="ex-grid" class="mt-grid"></div>
+    </section>
+  </main>
+
+  <!-- Nuevo / editar material -->
+  <dialog id="mat-dlg" class="kc-dlg">
+    <form id="mat-form" method="dialog">
+      <h2 id="md-title">➕ Nuevo material</h2>
+      <label>Título <input id="md-name" maxlength="100" required placeholder="Ej. Reading: My best friend"></label>
+      <div class="row">
+        <label>Tipo <select id="md-cat"></select></label>
+        <label>Contenido
+          <select id="md-kind"><option value="link">🔗 Enlace (Drive, YouTube, página…)</option><option value="file">📎 Subir archivo (máx. 700 KB)</option></select>
+        </label>
+      </div>
+      <label id="md-url-wrap">Enlace <input id="md-url" type="url" placeholder="https://…"></label>
+      <div id="md-file-wrap" hidden>
+        <label class="btn btn-sm" style="display:inline-block;margin:0">📎 Elegir archivo<input id="md-file" type="file" hidden></label>
+        <span id="md-file-name" class="muted small"></span>
+      </div>
+      <label>Descripción <textarea id="md-desc" rows="2" maxlength="400" placeholder="Para qué sirve, nivel, instrucciones…"></textarea></label>
+      <div class="row">
+        <label>Libro <select id="md-book"><option value="">— Ninguno en particular —</option></select></label>
+        <label>Unidad <select id="md-unit" disabled><option value="">—</option></select></label>
+      </div>
+      <label>Etiquetas <input id="md-tags" list="tag-list" placeholder="Escribe y presiona Enter o coma (ej. past simple, vocabulario)" autocomplete="off"></label>
+      <datalist id="tag-list"></datalist>
+      <div id="md-tag-chips" class="mt-chips"></div>
+      <fieldset><legend>Asignar a mis clases (opcional)</legend><div id="md-groups" class="checks"></div></fieldset>
+      <p id="md-error" class="error"></p>
+      <div class="actions dlg-actions">
+        <button type="button" class="btn btn-danger btn-sm" id="md-delete" hidden>Borrar</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-primary" value="save" id="md-save">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Asignar a mis clases -->
+  <dialog id="asg-dlg" class="kc-dlg">
+    <form id="asg-form" method="dialog">
+      <h2 id="asg-title">Asignar</h2>
+      <p class="muted small">Tus alumnos lo verán en su Biblioteca. Las clases de otros maestros no se tocan.</p>
+      <div id="asg-groups" class="checks"></div>
+      <p id="asg-error" class="error"></p>
+      <div class="actions dlg-actions"><span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-primary" value="save">Guardar</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/materiales.js?v=8db8ff62"></script>
+</body>
+</html>
