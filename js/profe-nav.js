@@ -127,6 +127,9 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
     fabUi.render();
   };
   idle0(() => Promise.all([import("./buzon.js"), loadDirectory(uid)]).then(([m, dir]) => {
+    m.startPresence(uid);
+    m.watchPresence();
+    data.nameTag = m.nameTag;
     data.dir = dir || { ids: null, students: [], teachers: [] };
     const mine = dir?.ids;
     m.watchTeacherInbox(raw => {
@@ -189,7 +192,7 @@ function mountMessageFab(uid, getData) {
   const norm = x => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const circle = c => c.kind === "t" ? avatarCircle(c.profile, c.id, 36) : lookCircle({}, defaultColor(c.id), 36);
   const row = c => `<button type="button" class="mp-row" data-kind="${c.kind}" data-id="${c.id}">${circle(c)}
-      <span class="grow"><strong>${esc(c.name)}</strong><small>${c.last ? `${c.mineLast ? "Tú: " : ""}${esc(c.last)}` : (c.kind === "t" ? "🧑‍🏫 " : "🎒 ") + esc(c.sub)}</small></span>
+      <span class="grow"><strong>${getData().nameTag ? getData().nameTag(c.name, { staff: c.kind === "t", uid: c.id }) : esc(c.name)}</strong><small>${c.last ? `${c.mineLast ? "Tú: " : ""}${esc(c.last)}` : (c.kind === "t" ? "🧑‍🏫 " : "🎒 ") + esc(c.sub)}</small></span>
       ${c.unread ? `<span class="dot-badge">${c.unread}</span>` : ""}</button>`;
   function render() {
     const d = getData();

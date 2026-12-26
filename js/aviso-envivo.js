@@ -33,7 +33,15 @@ if (profile?.role === "student" && profile.active === true) {
 
 // Buzón privado con el profe: botón 📬 arriba (con cuántos mensajes nuevos hay) y un aviso amarillo
 if (profile?.role === "student" && profile.active === true) {
-  const { openThread, watchStudentInbox } = await import("./buzon.js");
+  const { openThread, watchStudentInbox, startPresence } = await import("./buzon.js");
+  startPresence(user.uid);
+  // El profe de tu clase (para mostrar si está en línea)
+  let teacherUid = "";
+  import("./firebase.js").then(async ({ db, ownerOf }) => {
+    const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js");
+    const g = profile.groupId && await getDoc(doc(db, "groups", profile.groupId));
+    if (g?.exists()) teacherUid = ownerOf(g.data());
+  }).catch(() => {});
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "btn btn-ghost btn-sm inbox-btn";
@@ -47,7 +55,7 @@ if (profile?.role === "student" && profile.active === true) {
   banner.className = "inbox-banner";
   banner.hidden = true;
   nav?.after(banner);
-  const open = () => openThread({ sid: user.uid, who: "s", title: "Mensajes con tu profe", subtitle: "Solo tú y tu profe ven esta conversación" });
+  const open = () => openThread({ sid: user.uid, who: "s", title: "Tu profe", subtitle: "Solo tú y tu profe ven esta conversación", staff: true, peer: teacherUid });
   btn.onclick = open;
   banner.onclick = open;
   watchStudentInbox(user.uid, meta => {

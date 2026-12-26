@@ -2,7 +2,7 @@ import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./fi
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=e8f5bbb8";
-import { mountTeacherNav } from "./profe-nav.js?v=1b670a14";
+import { mountTeacherNav } from "./profe-nav.js?v=6aae11cb";
 import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=2c34896f";
 
 const { user, profile } = await requireRole(["teacher", "student"]);

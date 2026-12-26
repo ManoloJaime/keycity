@@ -1,6 +1,6 @@
 import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, isMainAdmin, ownerOf, ADMIN_UIDS } from "./firebase.js?v=c19f1cc2";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=1b670a14";
-import { openThread, openStaffThread, rtdb, fmtTime } from "./buzon.js?v=d2514cc5";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=6aae11cb";
+import { openThread, openStaffThread, rtdb, fmtTime, nameTag } from "./buzon.js?v=a659fb61";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet, set as dbSet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { gradeAttempt } from "./grading.js?v=c8c985a1";
@@ -837,7 +837,7 @@ function renderThreads() {
     .sort((a, b) => (b.m.unreadT || 0) - (a.m.unreadT || 0) || (b.m.lastAt || 0) - (a.m.lastAt || 0) || sortEs(a.s.displayName, b.s.displayName));
   const withMsgs = rows.filter(r => r.m.lastAt), without = rows.filter(r => !r.m.lastAt);
   const row = ({ s, m }) => `<div class="mini-row st-row">${studentCircle(s)}
-      <div class="grow"><strong>${esc(s.displayName)}</strong> <span class="muted small">· ${esc(groupName(s.groupId))}</span>
+      <div class="grow"><strong>${nameTag(s.displayName, { uid: s.id })}</strong> <span class="muted small">· ${esc(groupName(s.groupId))}</span>
         <div class="meta">${m.lastAt ? `${m.lastFrom === "t" ? "Tú: " : ""}${esc(m.lastText || "")} · ${fmtTime(m.lastAt)}` : "Sin mensajes"}</div></div>
       <button type="button" class="icon-round sm" data-msg="${s.id}" aria-label="Abrir conversación con ${esc(s.displayName)}">💬${unreadBadge(s.id)}</button></div>`;
   $("thread-list").innerHTML = (withMsgs.length ? withMsgs.map(row).join("") : `<p class="muted">Aún no tienes conversaciones. Escríbele a un alumno con 💬 desde su clase o aquí abajo.</p>`)
@@ -1295,7 +1295,7 @@ function renderStaff() {
   $("staff-list").innerHTML = others.map(t => {
     const m = staffMeta[t.id] || {};
     return `<div class="mini-row st-row">${avatarCircle(t, t.id, 38)}
-      <div class="grow"><strong>${esc(t.displayName || t.email)}</strong> ${roleBadge(t, t.id)}
+      <div class="grow"><strong>${nameTag(t.displayName || t.email, { staff: true, uid: t.id })}</strong> ${roleBadge(t, t.id)}
         <div class="meta">${m.lastAt ? `${m.lastFrom === me.uid ? "Tú: " : ""}${esc(m.lastText || "")} · ${fmtTime(m.lastAt)}` : "Sin mensajes"}</div></div>
       <button type="button" class="icon-round sm" data-tmsg="${t.id}" aria-label="Abrir conversación con ${esc(t.displayName || t.email)}">💬${staffBadge(t.id)}</button></div>`;
   }).join("");
