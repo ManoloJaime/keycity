@@ -1,5 +1,5 @@
 import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, isMainAdmin, ownerOf, ADMIN_UIDS } from "./firebase.js?v=c19f1cc2";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=6aae11cb";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=1a9d7a0b";
 import { openThread, openStaffThread, rtdb, fmtTime, nameTag } from "./buzon.js?v=a659fb61";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet, set as dbSet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";

@@ -126,11 +126,11 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
     for (const b of [$("tnav-unread"), $("fab-unread")]) if (b) { b.hidden = !n; b.textContent = txt; }
     fabUi.render();
   };
-  idle0(() => Promise.all([import("./buzon.js"), loadDirectory(uid)]).then(([m, dir]) => {
-    m.startPresence(uid);
-    m.watchPresence();
-    data.nameTag = m.nameTag;
+  idle0(() => Promise.all([import("./buzon.js?v=a659fb61"), loadDirectory(uid)]).then(([m, dir]) => {
     data.dir = dir || { ids: null, students: [], teachers: [] };
+    paint();
+    // Si algo de lo nuevo falla, el resto del buzón sigue funcionando
+    try { m.startPresence(uid); m.watchPresence(); data.nameTag = m.nameTag; } catch (e) { console.warn("presencia:", e); }
     const mine = dir?.ids;
     m.watchTeacherInbox(raw => {
       // Solo las conversaciones con alumnos de tus clases
@@ -147,7 +147,7 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
       paint();
       document.dispatchEvent(new CustomEvent("kc-staff", { detail: all }));
     });
-  }).catch(e => console.warn(e)));
+  }).catch(e => { console.warn(e); data.dir = data.dir || { ids: null, students: [], teachers: [] }; data.error = true; paint(); }));
 
   // Personaje al día (si se usa en el círculo)
   if (!(profile.photoMode !== "avatar" && profile.photo)) {
@@ -197,6 +197,7 @@ function mountMessageFab(uid, getData) {
   function render() {
     const d = getData();
     if (!d.dir) { list.innerHTML = `<p class="muted small">Cargando…</p>`; return; }
+    if (d.error && !d.dir.students.length && !d.dir.teachers.length) { list.innerHTML = `<p class="muted small">No se pudo cargar. Recarga la página con Ctrl + F5.</p>`; return; }
     const all = [...d.dir.teachers, ...d.dir.students].map(c => {
       const m = c.kind === "t" ? d.staff[c.id] : d.inbox[c.id];
       return { ...c, unread: Number(c.kind === "t" ? m?.unread : m?.unreadT) || 0, lastAt: m?.lastAt || 0, last: m?.lastText || "",
@@ -229,7 +230,7 @@ function mountMessageFab(uid, getData) {
   list.addEventListener("click", async e => {
     const b = e.target.closest(".mp-row");
     if (!b) return;
-    const d = getData(), m = await import("./buzon.js");
+    const d = getData(), m = await import("./buzon.js?v=a659fb61");
     open(false);
     if (b.dataset.kind === "t") {
       const t = d.dir.teachers.find(x => x.id === b.dataset.id);

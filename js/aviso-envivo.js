@@ -33,11 +33,11 @@ if (profile?.role === "student" && profile.active === true) {
 
 // Buzón privado con el profe: botón 📬 arriba (con cuántos mensajes nuevos hay) y un aviso amarillo
 if (profile?.role === "student" && profile.active === true) {
-  const { openThread, watchStudentInbox, startPresence } = await import("./buzon.js");
+  const { openThread, watchStudentInbox, startPresence } = await import("./buzon.js?v=a659fb61");
   startPresence(user.uid);
   // El profe de tu clase (para mostrar si está en línea)
   let teacherUid = "";
-  import("./firebase.js").then(async ({ db, ownerOf }) => {
+  import("./firebase.js?v=c19f1cc2").then(async ({ db, ownerOf }) => {
     const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js");
     const g = profile.groupId && await getDoc(doc(db, "groups", profile.groupId));
     if (g?.exists()) teacherUid = ownerOf(g.data());
