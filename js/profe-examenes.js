@@ -1,4 +1,4 @@
-import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=c19f1cc2";
+import { db, requireRole, logout, applySiteName, esc, visibleGroups, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
 import { fmtDuration } from "./foco.js?v=018af87c";
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,
@@ -14,7 +14,13 @@ document.getElementById("logout").onclick = logout;
 
 const $ = id => document.getElementById(id);
 const sortEs = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
-let groups = [], exams = [];
+let groups = [], exams = [], teachers = [];
+const ADMIN = isAdmin(me.uid);
+// Dueño de un examen: quien lo creó (los de antes son del administrador principal)
+const examOwner = x => ownerOf({ teacherId: x.createdBy });
+const ownerName = x => x.createdByName || teachers.find(t => t.id === examOwner(x))?.displayName || "otro maestro";
+// Mis clases (también para el administrador: en Resultados solo cuentan las del examen)
+let myGroups = [];
 const groupName = id => groups.find(g => g.id === id)?.name ?? "?";
 const STATUS = { draft: "Borrador", open: "Abierto", closed: "Cerrado" };
 
@@ -26,13 +32,20 @@ document.querySelectorAll(".back").forEach(b => (b.onclick = () => { show("list"
 
 // =============== LISTA ===============
 async function loadList() {
-  const [g, e] = await Promise.all([getDocs(collection(db, "groups")), getDocs(collection(db, "exams"))]);
-  groups = visibleGroups(g.docs.map(d => ({ id: d.id, ...d.data() })), me.uid).sort((a, b) => sortEs(a.name, b.name));
-  exams = e.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+  const [g, e, t] = await Promise.all([getDocs(collection(db, "groups")), getDocs(collection(db, "exams")),
+    getDocs(query(collection(db, "users"), where("role", "==", "teacher")))]);
+  const allGroups = g.docs.map(d => ({ id: d.id, ...d.data() }));
+  groups = visibleGroups(allGroups, me.uid).sort((a, b) => sortEs(a.name, b.name));
+  myGroups = allGroups.filter(x => ownerOf(x) === me.uid);
+  teachers = t.docs.map(d => ({ id: d.id, ...d.data() }));
+  // Cada maestro ve sus exámenes; el administrador, todos (con su autor)
+  exams = e.docs.map(d => ({ id: d.id, groupIds: [], ...d.data() }))
+    .filter(x => ADMIN || examOwner(x) === me.uid)
+    .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   $("exam-list").innerHTML = exams.length ? exams.map(x => `
     <div class="item">
       <div class="grow"><strong>${x.mode === "exam" ? "📝" : "🎯"} ${esc(x.title)}</strong>
-        <div class="meta">${esc(x.unit)} · ${x.questionCount} preguntas · ${x.groupIds.map(groupName).map(esc).join(", ")}</div></div>
+        <div class="meta">${esc(x.unit)} · ${x.questionCount} preguntas · ${x.groupIds.map(groupName).map(esc).join(", ")}${examOwner(x) !== me.uid ? ` · de ${esc(ownerName(x))}` : ""}${x.copiedFrom ? " · copia" : ""}</div></div>
       <span class="badge ${x.status}">${STATUS[x.status]}${x.resultsPublished ? " · publicado" : ""}</span>
       ${x.status === "draft" ? `<button class="btn btn-sm btn-primary" data-act="open" data-id="${x.id}">Publicar para alumnos</button>` : ""}
       ${x.status === "open" ? `<button class="btn btn-sm" data-act="close" data-id="${x.id}">Cerrar</button>` : ""}
@@ -40,7 +53,7 @@ async function loadList() {
       ${x.mode === "exam" && x.status !== "draft" ? `<button class="btn btn-sm" data-act="results" data-id="${x.id}">Resultados</button>` : ""}
       <button class="btn btn-sm" data-act="edit" data-id="${x.id}">Editar</button>
       <button class="btn btn-sm btn-danger" data-act="del" data-id="${x.id}">Borrar</button>
-    </div>`).join("") : `<p class="muted">Aún no tienes exámenes. Crea el primero con “+ Nuevo”.</p>`;
+    </div>`).join("") : `<p class="muted">Aún no tienes exámenes. Crea el primero con “+ Nuevo”, o usa una copia de uno de la escuela desde <a href="materiales.html">📚 Materiales → Exámenes</a>.</p>`;
 }
 
 const setStatus = (x, status) => updateDoc(doc(db, "exams", x.id), { status, visibleTo: status === "draft" ? [] : x.groupIds });
@@ -185,7 +198,9 @@ document.querySelector(".add-bar").addEventListener("click", e => {
 
 function buildExam() {
   const title = $("e-title").value.trim(), unit = $("e-unit").value.trim(), mode = $("e-mode").value;
-  const groupIds = [...document.querySelectorAll("#e-groups input:checked")].map(i => i.value);
+  // Las clases que no aparecen aquí (de otros maestros, en exámenes de antes) se conservan
+  const shown = new Set(groups.map(g => g.id));
+  const groupIds = [...(editing?.groupIds || []).filter(id => !shown.has(id)), ...[...document.querySelectorAll("#e-groups input:checked")].map(i => i.value)];
   const timeLimitMin = mode === "exam" ? Math.max(0, Math.min(180, parseInt($("e-time").value, 10) || 0)) : 0;
   if (!title || !unit) throw "Escribe título y unidad.";
   if (!groupIds.length && mode === "exam") throw "Elige al menos un grupo.";
@@ -238,7 +253,8 @@ $("e-save").onclick = async () => {
       await updateDoc(ref, data);
       await updateDoc(doc(db, "examKeys", ref.id), { answers: built.answers });
     } else {
-      await setDoc(ref, { ...data, status: "draft", visibleTo: [], resultsPublished: false, createdAt: serverTimestamp() });
+      await setDoc(ref, { ...data, status: "draft", visibleTo: [], resultsPublished: false, createdAt: serverTimestamp(),
+        createdBy: me.uid, createdByName: meProfile.displayName || "" });
       await setDoc(doc(db, "examKeys", ref.id), { answers: built.answers, overrides: {} });
     }
     show("list");
@@ -262,7 +278,10 @@ async function openResults(x) {
     getDocs(query(collection(db, "users"), where("role", "==", "student")))
   ]);
   const attempts = Object.fromEntries(at.docs.map(d => [d.data().uid, d.data()]));
+  // Solo tus alumnos (el administrador ve a todos); así un examen compartido no mezcla clases
+  const mine = new Set((ADMIN ? groups : myGroups).map(g => g.id));
   const roster = us.docs.map(d => ({ id: d.id, ...d.data() }))
+    .filter(s => mine.has(s.groupId) || (ADMIN && attempts[s.id]))
     .filter(s => attempts[s.id] || (s.active && x.groupIds.includes(s.groupId)))
     .sort((a, b) => sortEs(groupName(a.groupId), groupName(b.groupId)) || sortEs(a.displayName, b.displayName));
   R = { exam: x, key: { answers: {}, overrides: {}, ...k.data() }, attempts, roster, selected: null };
@@ -286,7 +305,7 @@ function renderResults() {
   const { exam: x, roster, attempts } = R;
   $("r-title").textContent = x.title;
   const delivered = roster.filter(s => attempts[s.id]).length;
-  $("r-meta").textContent = `${x.groupIds.map(groupName).join(", ")} · ${delivered} de ${roster.length} presentaron · ${STATUS[x.status]}${x.resultsPublished ? " · resultados publicados" : ""}`;
+  $("r-meta").textContent = `${x.groupIds.filter(id => groups.some(g => g.id === id)).map(groupName).join(", ")} · ${delivered} de ${roster.length} presentaron · ${STATUS[x.status]}${x.resultsPublished ? " · resultados publicados" : ""}`;
   $("r-toggle").textContent = x.status === "open" ? "Cerrar examen" : "Reabrir examen";
   $("r-publish").textContent = x.resultsPublished ? "Actualizar resultados publicados" : "Publicar resultados";
 

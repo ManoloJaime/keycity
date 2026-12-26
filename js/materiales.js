@@ -136,8 +136,11 @@ function card(m) {
     </div>
   </article>`;
 }
+const examOwner = x => ownerOf({ teacherId: x.createdBy });
+const examAuthor = x => x.createdByName || teachers.find(t => t.id === examOwner(x))?.displayName || "La escuela";
 function examCard(x) {
-  const mine = myGroupIds();
+  const mine = myGroupIds(), own = examOwner(x) === me.uid;
+  const copies = exams.filter(y => y.copiedFrom === x.id && examOwner(y) === me.uid);
   const assigned = x.groupIds.filter(g => mine.has(g)).map(g => groups.find(y => y.id === g)?.name).filter(Boolean);
   const st = { draft: "Borrador", open: "Abierto", closed: "Cerrado" }[x.status] || "";
   return `<article class="mt-card" style="--mc:var(--mc-examenes)">
@@ -145,10 +148,14 @@ function examCard(x) {
     <div class="mt-body">
       <h3>${esc(x.title)}</h3>
       <p class="mt-where">${x.unit ? `📘 ${esc(x.unit)} · ` : ""}${plural(x.questionCount || x.questions?.length || 0, "pregunta", "preguntas")}</p>
-      <div class="mt-assigned">${assigned.length ? `✅ En ${assigned.map(esc).join(", ")}` : `<span class="muted">No está en tus clases</span>`}</div>
+      <p class="mt-by">${own ? "Tuyo" : `De ${esc(examAuthor(x))}`}${x.copiedFrom ? " · copia" : ""}</p>
+      ${own
+        ? `<div class="mt-assigned">${assigned.length ? `✅ En ${assigned.map(esc).join(", ")}` : `<span class="muted">No está en tus clases</span>`}</div>`
+        : `<div class="mt-assigned">${copies.length ? `✅ Ya tienes ${copies.length === 1 ? "una copia" : copies.length + " copias"}` : `<span class="muted">Usa una copia: tendrás tus propios resultados</span>`}</div>`}
       <div class="mt-actions">
-        <a class="btn btn-sm" href="profe-examenes.html">Abrir en Exámenes</a>
-        <button type="button" class="btn btn-sm btn-primary" data-assign-exam="${x.id}">${assigned.length ? "Cambiar clases" : "Asignar"}</button>
+        ${own ? `<a class="btn btn-sm" href="profe-examenes.html">Abrir en Exámenes</a>
+        <button type="button" class="btn btn-sm btn-primary" data-assign-exam="${x.id}">${assigned.length ? "Cambiar clases" : "Asignar"}</button>`
+        : `<button type="button" class="btn btn-sm btn-primary" data-copy-exam="${x.id}">📄 Usar una copia</button>`}
       </div>
     </div>
   </article>`;
@@ -203,6 +210,7 @@ document.querySelector("main").addEventListener("click", e => {
   const ed = t.closest("[data-edit]"); if (ed) return openEditor(mats.find(m => m.id === ed.dataset.edit));
   const as = t.closest("[data-assign]"); if (as) return openAssign("m", mats.find(m => m.id === as.dataset.assign));
   const ax = t.closest("[data-assign-exam]"); if (ax) return openAssign("e", exams.find(x => x.id === ax.dataset.assignExam));
+  const cx = t.closest("[data-copy-exam]"); if (cx) return openAssign("c", exams.find(x => x.id === cx.dataset.copyExam));
 });
 document.querySelectorAll("dialog [data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
 
@@ -212,8 +220,12 @@ function openAssign(kind, item) {
   if (!item) return;
   if (!groups.length) { alert("Todavía no tienes clases. Créalas en Mis clases."); return; }
   assigning = { kind, item };
-  $("asg-title").textContent = `Asignar “${item.title}”`;
-  $("asg-groups").innerHTML = groups.map(g => `<label><input type="checkbox" value="${g.id}" ${item.groupIds.includes(g.id) ? "checked" : ""}> ${esc(g.name)}</label>`).join("");
+  const copy = kind === "c";
+  $("asg-title").textContent = copy ? `Usar una copia de “${item.title}”` : `Asignar “${item.title}”`;
+  $("asg-groups").innerHTML = groups.map(g => `<label><input type="checkbox" value="${g.id}" ${!copy && item.groupIds.includes(g.id) ? "checked" : ""}> ${esc(g.name)}</label>`).join("");
+  $("asg-open-wrap").hidden = !copy;
+  $("asg-open").checked = copy && item.mode === "practice";
+  $("asg-form").querySelector('[value="save"]').textContent = copy ? "Crear mi copia" : "Guardar";
   $("asg-error").textContent = "";
   $("asg-dlg").showModal();
 }
@@ -224,6 +236,7 @@ $("asg-form").addEventListener("submit", async e => {
   e.preventDefault();
   const picked = [...$("asg-groups").querySelectorAll("input:checked")].map(i => i.value);
   const { kind, item } = assigning;
+  if (kind === "c") return copyExam(item, picked);
   const next = mergeGroups(item.groupIds, picked);
   try {
     if (kind === "m") await updateDoc(doc(db, "materials", item.id), { groupIds: next });
@@ -234,6 +247,30 @@ $("asg-form").addEventListener("submit", async e => {
     render();
   } catch (err) { console.error(err); $("asg-error").textContent = "No se pudo guardar (" + (err.code || err.message) + ")."; }
 });
+
+// Copia de un examen de otro maestro: mismas preguntas y respuestas, pero tuya (tus resultados, tu horario de abrir/cerrar)
+async function copyExam(x, picked) {
+  if (!picked.length) { $("asg-error").textContent = "Elige al menos una de tus clases."; return; }
+  const btn = $("asg-form").querySelector('[value="save"]'); btn.disabled = true;
+  try {
+    const key = (await getDoc(doc(db, "examKeys", x.id))).data() || {};
+    const open = $("asg-open").checked;
+    const ref = doc(collection(db, "exams"));
+    const copy = {
+      title: x.title, unit: x.unit || "", mode: x.mode, timeLimitMin: x.timeLimitMin || 0, shuffle: !!x.shuffle,
+      questions: x.questions || [], questionCount: x.questionCount || (x.questions || []).length,
+      groupIds: picked, status: open ? "open" : "draft", visibleTo: open ? picked : [], resultsPublished: false,
+      copiedFrom: x.id, createdBy: me.uid, createdByName: meProfile.displayName || "", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    };
+    await setDoc(ref, copy);
+    await setDoc(doc(db, "examKeys", ref.id), { answers: key.answers || {}, overrides: {} });
+    exams.unshift({ id: ref.id, ...copy, createdAt: { seconds: Date.now() / 1000 } });
+    $("asg-dlg").close();
+    render();
+    alert(`✅ Listo: “${x.title}” ya es tuyo${open ? " y tus alumnos ya lo ven" : " (como borrador)"}.\n\nLo encuentras en 📝 Exámenes, donde puedes editarlo${open ? "" : ", publicarlo"} y ver tus resultados.`);
+  } catch (err) { console.error(err); $("asg-error").textContent = "No se pudo crear la copia (" + (err.code || err.message) + ")."; }
+  finally { btn.disabled = false; }
+}
 
 // ---------- Nuevo / editar ----------
 $("md-cat").innerHTML = CATS.map(c => `<option value="${c.id}">${c.icon} ${c.label}</option>`).join("");
