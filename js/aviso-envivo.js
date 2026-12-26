@@ -1,7 +1,7 @@
 // Aviso de clase en vivo en las páginas del alumno: si su profe inicia una videollamada
 // para su grupo o para él, aparece un aviso rojo arriba y un punto en "📹 En vivo" del menú.
-import { waitForUser, getProfile, roleBadge } from "./firebase.js?v=27edee02";
-import { watchMyCalls } from "./llamada.js?v=364336c2";
+import { waitForUser, getProfile, roleBadge } from "./firebase.js?v=1a1905a9";
+import { watchMyCalls } from "./llamada.js?v=31aa41f2";
 
 const user = await waitForUser();
 const profile = user ? await getProfile(user.uid).catch(() => null) : null;

@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=27edee02";
+import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=1a1905a9";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=364336c2";
-import { mountTeacherNav } from "./profe-nav.js?v=dc0e5bb8";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=31aa41f2";
+import { mountTeacherNav } from "./profe-nav.js?v=c882e709";
 import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=2c34896f";
 
 const { user, profile } = await requireRole(["teacher", "student"]);
@@ -57,8 +57,8 @@ if (isT) {
     getDocs(collection(db, "groups")),
     getDocs(query(collection(db, "users"), where("role", "==", "student")))
   ]);
-  groups = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
-  students = us.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.active === true)
+  groups = visibleGroups(gs.docs.map(d => ({ id: d.id, ...d.data() })), uid).sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
+  students = us.docs.map(d => ({ id: d.id, ...d.data() })).filter(s => s.active === true && groups.some(g => g.id === s.groupId))
     .sort((a, b) => String(a.displayName).localeCompare(String(b.displayName), "es"));
   const gname = id => groups.find(g => g.id === id)?.name || "Sin grupo";
   $("t-who").innerHTML =

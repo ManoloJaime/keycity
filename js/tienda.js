@@ -1,5 +1,5 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=27edee02";
-import { mountTeacherNav } from "./profe-nav.js?v=dc0e5bb8";
+import { app, db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=1a1905a9";
+import { mountTeacherNav } from "./profe-nav.js?v=c882e709";
 import { ITEMS, SLOTS, SPRITES, avatarHtml, swapAvatar, warmAvatar, avatarSvg as drawingSvg, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import {
   doc, getDoc, getDocs, collection, query, where, writeBatch, updateDoc, increment, serverTimestamp
@@ -154,9 +154,9 @@ async function loadGiftList() {
     getDocs(query(collection(db, "users"), where("role", "==", "student"))),
     getDocs(collection(db, "groups"))
   ]);
-  const gname = Object.fromEntries(gs.docs.map(d => [d.id, d.data().name]));
+  const gname = Object.fromEntries(visibleGroups(gs.docs.map(d => ({ id: d.id, ...d.data() })), user.uid).map(g => [g.id, g.name]));
   students = us.docs.map(d => ({ id: d.id, ...d.data(), group: gname[d.data().groupId] ?? "—" }))
-    .filter(s => s.active)
+    .filter(s => s.active && gname[s.groupId])
     .sort((a, b) => a.group.localeCompare(b.group, "es", { numeric: true }) || a.displayName.localeCompare(b.displayName, "es"));
   $("g-student").innerHTML = students.map(s => `<option value="${s.id}">${esc(s.group)} · ${esc(s.displayName)}</option>`).join("");
   $("g-list").innerHTML = students.map(s => `<div class="g-row"><span>${esc(s.group)} · ${esc(s.displayName)}</span><strong>🪙 ${s.coins ?? 0}</strong></div>`).join("")

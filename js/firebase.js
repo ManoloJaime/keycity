@@ -14,6 +14,11 @@ export function roleOf(profile, uid) {
   if (profile?.role === "teacher") return { key: "teacher", label: "Maestro", icon: "🎓" };
   return { key: "student", label: "Alumno", icon: "🎒" };
 }
+// Administradores (ven todo) y dueño de cada clase (las clases viejas, sin maestro, son del administrador)
+export const isAdmin = uid => ADMIN_UIDS.includes(uid);
+export const ownerOf = g => g?.teacherId || ADMIN_UIDS[0];
+// Clases que se muestran en las herramientas: el administrador ve todas; cada maestro, las suyas
+export const visibleGroups = (list, uid) => isAdmin(uid) ? list : list.filter(g => ownerOf(g) === uid);
 export const roleBadge = (profile, uid) => {
   const r = roleOf(profile, uid);
   return `<span class="role-badge role-${r.key}" title="Tipo de perfil">${r.icon} ${r.label}</span>`;

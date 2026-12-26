@@ -1,6 +1,6 @@
 // Barra lateral del profe: Mi perfil, Mis clases, La Plaza, herramientas y Cerrar sesión.
 // Se pone en todas las páginas del profe. Se puede plegar (solo íconos); en celular se abre con ☰.
-import { app, esc, logout, roleBadge } from "./firebase.js?v=27edee02";
+import { app, db, esc, logout, roleBadge, isAdmin, ownerOf } from "./firebase.js?v=1a1905a9";
 import { avatarHtml, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 
 const $ = id => document.getElementById(id);
@@ -21,6 +21,12 @@ const TOOLS = [
   { id: "extras", icon: "📎", label: "Extras", href: "admin.html#extras" },
   { id: "envivo", icon: "📹", label: "En vivo", href: "envivo.html" },
   { id: "tienda", icon: "🛍️", label: "La Tienda", href: "tienda.html" }
+];
+
+// Solo el administrador: los maestros y toda la escuela
+const ADMIN_ITEMS = [
+  { id: "maestros", icon: "🧑‍🏫", label: "Maestros", href: "admin.html#maestros" },
+  { id: "escuela", icon: "🏫", label: "Escuela", href: "admin.html#escuela" }
 ];
 
 // ---------- Imagen de perfil (foto o personaje) ----------
@@ -70,6 +76,7 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
       ${MAIN.map(link).join("")}
       <p class="tnav-sec"><span class="tnav-tx">Herramientas</span></p>
       ${TOOLS.map(link).join("")}
+      ${isAdmin(uid) ? `<p class="tnav-sec"><span class="tnav-tx">Administración</span></p>${ADMIN_ITEMS.map(link).join("")}` : ""}
     </nav>
     <button class="tnav-item tnav-out" type="button" title="Cerrar sesión"><span class="tnav-ic" aria-hidden="true">🚪</span><span class="tnav-tx">Cerrar sesión</span></button>`;
   document.body.prepend(nav);
@@ -111,7 +118,9 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
 
   // Mensajes sin leer de tus alumnos (en segundo plano)
   const idle0 = window.requestIdleCallback || (fn => setTimeout(fn, 500));
-  idle0(() => import("./buzon.js").then(m => m.watchTeacherInbox(all => {
+  idle0(() => Promise.all([import("./buzon.js"), myStudentIds(uid)]).then(([m, mine]) => m.watchTeacherInbox(raw => {
+    // Solo las conversaciones con alumnos de tus clases
+    const all = mine ? Object.fromEntries(Object.entries(raw).filter(([sid]) => mine.has(sid))) : raw;
     const n = Object.values(all).reduce((a, x) => a + (Number(x?.unreadT) || 0), 0);
     const b = $("tnav-unread");
     if (b) { b.hidden = !n; b.textContent = n > 99 ? "99+" : n; }
@@ -123,6 +132,16 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
     const idle = window.requestIdleCallback || (fn => setTimeout(fn, 400));
     idle(() => fetchLook(uid).then(() => refreshTeacherNav(profile, uid)).catch(() => {}));
   }
+}
+
+// Alumnos de tus clases (para no avisarte de los mensajes de los alumnos de otro maestro)
+async function myStudentIds(uid) {
+  try {
+    const { collection, getDocs, query, where } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js");
+    const [g, s] = await Promise.all([getDocs(collection(db, "groups")), getDocs(query(collection(db, "users"), where("role", "==", "student")))]);
+    const mine = new Set(g.docs.filter(d => ownerOf(d.data()) === uid).map(d => d.id));
+    return new Set(s.docs.filter(d => mine.has(d.data().groupId)).map(d => d.id));
+  } catch (e) { console.warn(e); return null; }
 }
 
 // Vuelve a dibujar el nombre y la imagen (después de editar el perfil)

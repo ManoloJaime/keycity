@@ -1,10 +1,10 @@
-import { db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=27edee02";
+import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=1a1905a9";
 import { fmtDuration } from "./foco.js?v=018af87c";
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, query, where, writeBatch, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=dc0e5bb8";
+import { mountTeacherNav } from "./profe-nav.js?v=c882e709";
 import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=c8c985a1";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
@@ -27,7 +27,7 @@ document.querySelectorAll(".back").forEach(b => (b.onclick = () => { show("list"
 // =============== LISTA ===============
 async function loadList() {
   const [g, e] = await Promise.all([getDocs(collection(db, "groups")), getDocs(collection(db, "exams"))]);
-  groups = g.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.name, b.name));
+  groups = visibleGroups(g.docs.map(d => ({ id: d.id, ...d.data() })), me.uid).sort((a, b) => sortEs(a.name, b.name));
   exams = e.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   $("exam-list").innerHTML = exams.length ? exams.map(x => `
     <div class="item">

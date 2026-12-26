@@ -1,10 +1,10 @@
-import { app, db, requireRole, logout, applySiteName, esc } from "./firebase.js?v=27edee02";
+import { app, db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=1a1905a9";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=dc0e5bb8";
+import { mountTeacherNav } from "./profe-nav.js?v=c882e709";
 import { avatarHtml, swapAvatar, warmAvatar, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=336389a9";
 import { watchFocus } from "./foco.js?v=018af87c";
 
@@ -470,7 +470,7 @@ if (isT) {
     overlay("⚠️ No se pudo conectar con Realtime Database.<br><small>Revisa que la hayas creado y que sus reglas estén publicadas.</small>");
   }
   const gs = await getDocs(collection(db, "groups"));
-  const groups = gs.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
+  const groups = visibleGroups(gs.docs.map(d => ({ id: d.id, ...d.data() })), user.uid).sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
   $("t-group").innerHTML = groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("") || `<option value="">Sin grupos</option>`;
   $("t-group").onchange = () => joinRoom($("t-group").value);
   onValue(ref(rtdb, "sanctions"), s => { sanctionsAll = s.val() || {}; renderPeople(); });

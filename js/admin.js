@@ -1,8 +1,8 @@
-import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge } from "./firebase.js?v=27edee02";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=dc0e5bb8";
-import { openThread, rtdb, fmtTime } from "./buzon.js?v=982ae32e";
+import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, ownerOf, ADMIN_UIDS } from "./firebase.js?v=1a1905a9";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=c882e709";
+import { openThread, rtdb, fmtTime } from "./buzon.js?v=85b0d947";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
-import { ref as dbRef, get as dbGet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { ref as dbRef, get as dbGet, set as dbSet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { gradeAttempt } from "./grading.js?v=c8c985a1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -27,17 +27,24 @@ const creatorAuth = getAuth(initializeApp(firebaseConfig, "creator"));
 
 const $ = id => document.getElementById(id);
 let groups = [], students = [], materials = [], books = [], exams = [];
+// Toda la escuela (para el administrador) y los maestros
+const ADMIN = isAdmin(me.uid);
+let allGroups = [], allStudents = [], teachers = [];
+const teacherName = uid => { const t = teachers.find(x => x.id === uid); return t ? (t.displayName || t.email || "Maestro") : (uid === me.uid ? (myProfile.displayName || "Tú") : "—"); };
 const bookData = {}; // bookId → { units, items }
-const groupName = id => groups.find(g => g.id === id)?.name ?? "Sin grupo";
+const groupName = id => allGroups.find(g => g.id === id)?.name ?? "Sin grupo";
+// El administrador puede abrir cualquier clase y a cualquier alumno
+const findStudent = id => (ADMIN ? allStudents : students).find(x => x.id === id);
 const sortEs = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // ---------- Vistas: #clases · #clase/<id> · #perfil · #alumnos[/<grupo>] · #extras ----------
-const VIEWS = ["clases", "clase", "horario", "perfil", "alumnos", "extras", "mensajes"];
-const SUB = { clases: "Mis clases", clase: "Mis clases", horario: "Horario", perfil: "Mi perfil", alumnos: "Alumnos", extras: "Extras", mensajes: "Mensajes" };
+const VIEWS = ["clases", "clase", "horario", "perfil", "alumnos", "extras", "mensajes", "maestros", "escuela"];
+const ADMIN_VIEWS = ["maestros", "escuela"];
+const SUB = { clases: "Mis clases", clase: "Mis clases", horario: "Horario", perfil: "Mi perfil", alumnos: "Alumnos", extras: "Extras", mensajes: "Mensajes", maestros: "Maestros", escuela: "Escuela" };
 function route() {
   let [view, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
-  if (!VIEWS.includes(view)) view = "clases";
+  if (!VIEWS.includes(view) || (ADMIN_VIEWS.includes(view) && !ADMIN)) { if (location.hash) history.replaceState(null, "", "#clases"); view = "clases"; }
   VIEWS.forEach(v => ($(`view-${v}`).hidden = v !== view));
   setNavActive(view === "clase" ? "clases" : view);
   $("top-sub").textContent = `Ayuntamiento · ${SUB[view]}`;
@@ -45,6 +52,8 @@ function route() {
   if (view === "perfil") renderProfile();
   if (view === "mensajes") renderThreads();
   if (view === "horario") renderCalendar();
+  if (view === "maestros") renderTeachers();
+  if (view === "escuela") renderSchool();
   if (view === "alumnos" && arg && groups.some(g => g.id === arg)) {
     $("new-group").value = arg; $("filter-group").value = arg; renderStudents();
   }
@@ -54,21 +63,27 @@ addEventListener("hashchange", route);
 
 // ---------- Carga ----------
 async function loadAll() {
-  const [g, s, m, b, e] = await Promise.all([
+  const [g, s, m, b, e, t] = await Promise.all([
     getDocs(collection(db, "groups")),
     getDocs(query(collection(db, "users"), where("role", "==", "student"))),
     getDocs(collection(db, "materials")),
     getDocs(collection(db, "books")),
-    getDocs(collection(db, "exams"))
+    getDocs(collection(db, "exams")),
+    ADMIN ? getDocs(query(collection(db, "users"), where("role", "==", "teacher"))) : null
   ]);
-  groups = g.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.name, b.name));
-  students = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.displayName, b.displayName));
+  allGroups = g.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.name, b.name));
+  allStudents = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.displayName, b.displayName));
+  teachers = t ? t.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (isAdmin(b.id) - isAdmin(a.id)) || sortEs(a.displayName, b.displayName)) : [];
+  // Mis clases y mis alumnos (los alumnos sin clase los ve el administrador)
+  groups = allGroups.filter(x => ownerOf(x) === me.uid);
+  const mine = new Set(groups.map(x => x.id));
+  students = allStudents.filter(x => mine.has(x.groupId) || (ADMIN && !allGroups.some(y => y.id === x.groupId)));
   materials = m.docs.map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => sortEs(a.unit, b.unit) || (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   books = b.docs.map(d => ({ id: d.id, ...d.data() }));
   exams = e.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   // Unidades y contenidos de los libros que usan tus clases (para el avance)
-  await Promise.all([...new Set(groups.map(x => x.bookId).filter(Boolean))].map(loadBook));
+  await Promise.all([...new Set((ADMIN ? allGroups : groups).map(x => x.bookId).filter(Boolean))].map(loadBook));
   renderClasses(); renderGroupControls(); renderStudents(); renderMaterials();
   route();
 }
@@ -320,10 +335,10 @@ $("new-class").onclick = () => openClassSettings(null);
 // ---------- Una clase ----------
 let current = null;
 function renderClass(id) {
-  const g = groups.find(x => x.id === id);
+  const g = (ADMIN ? allGroups : groups).find(x => x.id === id);
   if (!g) { location.hash = "clases"; return; }
   current = g;
-  const b = bookOf(g), p = progressOf(g), list = students.filter(s => s.groupId === id);
+  const b = bookOf(g), p = progressOf(g), list = (ADMIN ? allStudents : students).filter(s => s.groupId === id);
   const act = list.filter(s => s.active);
   $("view-clase").style.setProperty("--bc", colorOf(g));
   $("class-hero").setAttribute("style", bannerStyle(g));
@@ -407,6 +422,11 @@ function openClassSettings(g = current) {
   $("cs-book").innerHTML = `<option value="">— Sin libro por ahora —</option>` +
     [...books].sort((a, b) => sortEs(a.title, b.title)).map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join("");
   $("cs-book").value = g?.bookId || "";
+  $("cs-teacher-wrap").hidden = !ADMIN;
+  if (ADMIN) {
+    $("cs-teacher").innerHTML = teachers.filter(t => t.active !== false || t.id === ownerOf(g || {})).map(t => `<option value="${t.id}">${esc(t.displayName || t.email)}${isAdmin(t.id) ? " (administrador)" : ""}</option>`).join("");
+    $("cs-teacher").value = g ? ownerOf(g) : me.uid;
+  }
   look = { color: g?.color || "", banner: g?.banner || "", bannerY: Number(g?.bannerY ?? 50) };
   $("cs-banner-msg").textContent = "";
   drawLook();
@@ -537,7 +557,8 @@ $("class-form").addEventListener("submit", async e => {
         list.forEach((g, i) => { g.order = i; b.update(doc(db, "groups", g.id), { order: i }); });
         await b.commit();
       }
-      const data = { name, order: list.length, createdAt: serverTimestamp() };
+      const teacherId = ADMIN ? ($("cs-teacher").value || me.uid) : me.uid;
+      const data = { name, teacherId, order: teacherId === me.uid ? list.length : 1e6, createdAt: serverTimestamp() };
       if (bookId) data.bookId = bookId;
       if (days.length) data.schedule = schedule;
       if (look.color) data.color = look.color;
@@ -545,15 +566,18 @@ $("class-form").addEventListener("submit", async e => {
       const ref = await addDoc(collection(db, "groups"), data);
       $("class-dlg").close();
       await loadAll();
-      location.hash = "clase/" + ref.id;
+      location.hash = teacherId === me.uid ? "clase/" + ref.id : "escuela";
       return;
     }
+    const teacherId = ADMIN ? ($("cs-teacher").value || ownerOf(editing)) : ownerOf(editing);
+    if (teacherId !== ownerOf(editing) && !confirm(`¿Pasar ${editing.name} a ${teacherName(teacherId)}? Sus alumnos se van con la clase.`)) return;
     await updateDoc(doc(db, "groups", editing.id), {
-      name, schedule: days.length ? schedule : deleteField(), bookId: bookId || deleteField(),
+      name, teacherId, schedule: days.length ? schedule : deleteField(), bookId: bookId || deleteField(),
       color: look.color || deleteField(), banner: look.banner || deleteField(), bannerY: look.banner ? look.bannerY : deleteField()
     });
     $("class-dlg").close();
     await loadAll();
+    if (teacherId !== me.uid) location.hash = "escuela";
   } catch (err) { console.error(err); $("cs-error").textContent = "No se pudo guardar (" + (err.code || err.message) + ")."; }
 });
 $("cs-delete").onclick = async () => {
@@ -628,14 +652,14 @@ const closeMenu = () => { menu.hidden = true; menuFor = null; };
 document.addEventListener("click", e => {
   const msg = e.target.closest("[data-msg]"), m = e.target.closest("[data-menu]");
   if (msg) {
-    const s = students.find(x => x.id === msg.dataset.msg);
+    const s = findStudent(msg.dataset.msg);
     if (s) openThread({ sid: s.id, who: "t", title: s.displayName, subtitle: groupName(s.groupId) + " · " + s.username });
     return;
   }
   if (m) {
     e.stopPropagation();
     if (menuFor === m.dataset.menu) return closeMenu();
-    const s = students.find(x => x.id === m.dataset.menu);
+    const s = findStudent(m.dataset.menu);
     menuFor = s.id;
     menu.innerHTML = `
       <button role="menuitem" data-act="grades">📊 Ver sus calificaciones</button>
@@ -655,14 +679,14 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 menu.addEventListener("click", async e => {
   const act = e.target.closest("[data-act]")?.dataset.act;
-  const s = students.find(x => x.id === menuFor);
+  const s = findStudent(menuFor);
   closeMenu();
   if (!act || !s) return;
   if (act === "grades") return showGrades(s);
   if (act === "password") return resetPassword(s, $("c-students"));
   if (act === "move") {
     $("mv-title").textContent = `Mover a ${s.displayName}`;
-    $("mv-group").innerHTML = groups.map(g => `<option value="${g.id}" ${g.id === s.groupId ? "selected" : ""}>${esc(g.name)}</option>`).join("");
+    $("mv-group").innerHTML = (ADMIN ? allGroups : groups).map(g => `<option value="${g.id}" ${g.id === s.groupId ? "selected" : ""}>${esc(g.name)}${ADMIN && ownerOf(g) !== me.uid ? " · " + esc(teacherName(ownerOf(g))) : ""}</option>`).join("");
     $("move-dlg").dataset.sid = s.id;
     return $("move-dlg").showModal();
   }
@@ -676,7 +700,7 @@ $("move-form").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
   const sid = $("move-dlg").dataset.sid, to = $("mv-group").value;
-  const s = students.find(x => x.id === sid);
+  const s = findStudent(sid);
   if (s && to && to !== s.groupId) await updateDoc(doc(db, "users", sid), { groupId: to });
   $("move-dlg").close();
   loadAll();
@@ -711,7 +735,12 @@ async function showGrades(s) {
 let calView = "week", calDate = new Date();
 const startOfWeek = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const scheduled = () => groups.filter(g => g.schedule?.days?.length && g.schedule.start);
+// De quién es el horario: "me" (mis clases), "all" (todos los maestros) o el uid de un maestro
+let calWho = "me";
+const calGroups = () => !ADMIN || calWho === "me" ? groups : calWho === "all" ? allGroups : allGroups.filter(g => ownerOf(g) === calWho);
+const scheduled = () => calGroups().filter(g => g.schedule?.days?.length && g.schedule.start);
+const initials = n => String(n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+const whoTag = g => ADMIN && calWho === "all" ? ` · ${teacherName(ownerOf(g))}` : "";
 // Clases de un día: [{ g, st, en, off }]
 const eventsOn = d => scheduled().map(g => {
   const o = occurs(g.schedule, d);
@@ -727,8 +756,17 @@ $("cal-prev").onclick = () => { calDate = calView === "week" ? addDays(calDate, 
 $("cal-next").onclick = () => { calDate = calView === "week" ? addDays(calDate, 7) : new Date(calDate.getFullYear(), calDate.getMonth() + 1, 1); renderCalendar(); };
 $("cal-today").onclick = () => { calDate = new Date(); renderCalendar(); };
 $("cal").addEventListener("click", e => { const c = e.target.closest("[data-cls]"); if (c) location.hash = "clase/" + c.dataset.cls; });
+$("cal-who").onchange = e => { calWho = e.target.value; renderCalendar(); };
 
 function renderCalendar() {
+  if (ADMIN) {
+    const sel = $("cal-who");
+    sel.hidden = false;
+    sel.innerHTML = `<option value="me">Mis clases</option><option value="all">Todos los maestros</option>` +
+      teachers.filter(t => t.id !== me.uid).map(t => `<option value="${t.id}">🧑‍🏫 ${esc(t.displayName || t.email)}</option>`).join("");
+    if (![...sel.options].some(o => o.value === calWho)) calWho = "me";
+    sel.value = calWho;
+  }
   const list = scheduled();
   $("cal-empty").hidden = !!list.length;
   const today = ymd(new Date());
@@ -762,8 +800,8 @@ function renderCalendar() {
             ${es.map((e, k) => {
               const n = cols[k].length, pos = cols[k].indexOf(e);
               return `<button type="button" class="cw-ev ${e.off ? "off" : ""}" data-cls="${e.g.id}" style="--bc:${esc(colorOf(e.g))};top:${px(e.st)}px;height:${Math.max(px(e.en) - px(e.st) - 2, 22)}px;left:calc(${(pos / n) * 100}% + 2px);width:calc(${100 / n}% - 4px)"
-                title="${esc(e.g.name)} · ${fromMin(e.st)}–${fromMin(e.en)}${e.off ? " · " + esc(e.off) : ""}">
-                <strong>${esc(e.g.name)}</strong><small>${e.off ? "🚫 " + esc(e.off) : `${fromMin(e.st)}–${fromMin(e.en)}`}</small></button>`;
+                title="${esc(e.g.name)}${esc(whoTag(e.g))} · ${fromMin(e.st)}–${fromMin(e.en)}${e.off ? " · " + esc(e.off) : ""}">
+                <strong>${esc(e.g.name)}${ADMIN && calWho === "all" ? ` <span class="cw-who">${esc(initials(teacherName(ownerOf(e.g))))}</span>` : ""}</strong><small>${e.off ? "🚫 " + esc(e.off) : `${fromMin(e.st)}–${fromMin(e.en)}`}</small></button>`;
             }).join("")}
             ${ymd(d) === today && nowM >= lo && nowM <= hi ? `<span class="cw-now" style="top:${px(nowM)}px"></span>` : ""}
           </div>`;
@@ -781,18 +819,19 @@ function renderCalendar() {
         if (inMonth) total += es.filter(e => !e.off).length;
         return `<div class="cm-cell ${inMonth ? "" : "out"} ${ymd(d) === today ? "today" : ""}"><span class="cm-n">${d.getDate()}</span>
           ${es.map(e => `<button type="button" class="cm-ev ${e.off ? "off" : ""}" data-cls="${e.g.id}" style="--bc:${esc(colorOf(e.g))}"
-            title="${esc(e.g.name)} · ${fromMin(e.st)}${e.off ? " · " + esc(e.off) : ""}">${e.off ? "🚫" : fromMin(e.st)} ${esc(e.g.name)}</button>`).join("")}</div>`;
+            title="${esc(e.g.name)}${esc(whoTag(e.g))} · ${fromMin(e.st)}${e.off ? " · " + esc(e.off) : ""}">${e.off ? "🚫" : fromMin(e.st)} ${esc(e.g.name)}${ADMIN && calWho === "all" ? ` <span class="cw-who">${esc(initials(teacherName(ownerOf(e.g))))}</span>` : ""}</button>`).join("")}</div>`;
       }).join("")}</div>`;
     $("cal-sub").textContent = `${plural(total, "clase", "clases")} este mes.`;
   }
-  if (!list.length) $("cal-sub").textContent = "Tus clases aparecerán aquí cuando les pongas horario.";
+  if (!list.length) $("cal-sub").textContent = calWho === "me" ? "Tus clases aparecerán aquí cuando les pongas horario." : "Estas clases aún no tienen horario.";
+  else if (ADMIN && calWho !== "me") $("cal-sub").textContent += calWho === "all" ? ` · ${plural(teachers.length, "maestro", "maestros")}` : ` · ${teacherName(calWho)}`;
 }
 
 
 // ---------- Mensajes: todas las conversaciones ----------
 function renderThreads() {
   const ids = new Set([...Object.keys(inbox), ...students.filter(s => s.active).map(s => s.id)]);
-  const rows = [...ids].map(id => ({ s: students.find(x => x.id === id), m: inbox[id] || {} })).filter(r => r.s)
+  const rows = [...ids].map(id => ({ s: findStudent(id), m: inbox[id] || {} })).filter(r => r.s)
     .sort((a, b) => (b.m.unreadT || 0) - (a.m.unreadT || 0) || (b.m.lastAt || 0) - (a.m.lastAt || 0) || sortEs(a.s.displayName, b.s.displayName));
   const withMsgs = rows.filter(r => r.m.lastAt), without = rows.filter(r => !r.m.lastAt);
   const row = ({ s, m }) => `<div class="mini-row st-row">${studentCircle(s)}
@@ -1023,7 +1062,7 @@ function renderStudents() {
 // ---------- Cambiar la contraseña de un alumno (vía el Apps Script común de la escuela) ----------
 $("student-list").addEventListener("click", e => {
   const id = e.target.dataset.reset;
-  const s = id && students.find(x => x.id === id);
+  const s = id && findStudent(id);
   if (s) resetPassword(s, $("student-list"), e.target);
 });
 async function resetPassword(s, where, btn) {
@@ -1073,7 +1112,7 @@ $("student-list").addEventListener("change", async e => {
 $("student-list").addEventListener("click", async e => {
   const id = e.target.dataset.toggle;
   if (!id) return;
-  const s = students.find(x => x.id === id);
+  const s = findStudent(id);
   await updateDoc(doc(db, "users", id), { active: !s.active });
   loadAll();
 });
@@ -1141,3 +1180,143 @@ loadAll().catch(err => {
   console.error(err);
   alert("No se pudieron cargar los datos. Revisa las reglas de Firestore.");
 });
+
+
+// ---------- Maestros (solo administrador) ----------
+const classesOf = uid => allGroups.filter(g => ownerOf(g) === uid);
+const studentsOfTeacher = uid => { const ids = new Set(classesOf(uid).map(g => g.id)); return allStudents.filter(s => ids.has(s.groupId) && s.active); };
+function renderTeachers() {
+  if (!ADMIN) return;
+  $("t-sub").textContent = `${plural(teachers.length, "maestro", "maestros")} · ${plural(allGroups.length, "clase", "clases")} · ${plural(allStudents.filter(s => s.active).length, "alumno activo", "alumnos activos")}`;
+  $("teacher-grid").innerHTML = teachers.map(t => {
+    const cls = classesOf(t.id), n = studentsOfTeacher(t.id).length, off = t.active === false;
+    return `<div class="teacher-card ${off ? "off" : ""}">
+      <div class="tc-head">${avatarCircle(t, t.id, 54)}
+        <div class="grow"><strong>${esc(t.displayName || "Sin nombre")}</strong>${roleBadge(t, t.id)}<div class="muted small">${esc(t.email || "")}</div></div></div>
+      <div class="tc-stats"><span>🏫 <b>${cls.length}</b> ${cls.length === 1 ? "clase" : "clases"}</span><span>👥 <b>${n}</b> ${n === 1 ? "alumno" : "alumnos"}</span></div>
+      <div class="tc-classes">${cls.map(g => `<a class="tc-chip" href="#clase/${g.id}" style="--bc:${esc(colorOf(g))}">${esc(g.name)}</a>`).join("") || `<span class="muted small">Sin clases todavía. Asígnale una desde ⚙️ Ajustes de la clase.</span>`}</div>
+      <div class="cc-actions">
+        <button type="button" class="btn btn-sm" data-tsched="${t.id}">🗓️ Horario</button>
+        ${isAdmin(t.id) ? "" : `<button type="button" class="btn btn-sm ${off ? "btn-primary" : "btn-ghost"}" data-tactive="${t.id}">${off ? "Activar" : "Desactivar"}</button>`}
+      </div>
+      ${off ? `<p class="muted small">Cuenta desactivada: no puede entrar.</p>` : ""}
+    </div>`;
+  }).join("") || `<p class="muted">No hay maestros todavía.</p>`;
+}
+$("teacher-grid").addEventListener("click", async e => {
+  const sc = e.target.closest("[data-tsched]");
+  if (sc) { calWho = sc.dataset.tsched === me.uid ? "me" : sc.dataset.tsched; location.hash = "horario"; return; }
+  const ac = e.target.closest("[data-tactive]");
+  if (!ac) return;
+  const t = teachers.find(x => x.id === ac.dataset.tactive);
+  const on = t.active === false;
+  if (!on && !confirm(`¿Desactivar a ${t.displayName || t.email}? Ya no podrá entrar; sus clases y alumnos se quedan igual.`)) return;
+  ac.disabled = true;
+  try {
+    await updateDoc(doc(db, "users", t.id), { active: on });
+    try { await dbSet(dbRef(rtdb, `teachers/${t.id}`), on ? true : null); } catch (err) { console.warn(err); }
+    t.active = on; renderTeachers();
+  } catch (err) { console.error(err); alert("No se pudo cambiar (" + (err.code || err.message) + "). ¿Ya publicaste las reglas nuevas?"); ac.disabled = false; }
+});
+
+// Agregar maestro: crea su cuenta (con la segunda instancia, sin cerrar tu sesión) y su perfil
+const teacherPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return [...crypto.getRandomValues(new Uint8Array(10))].map(x => c[x % c.length]).join(""); };
+let pendingTeacher = null; // cuenta ya creada cuyo perfil falta guardar (para reintentar)
+$("new-teacher").onclick = () => {
+  $("teacher-form").reset(); pendingTeacher = null;
+  $("tc-pw").value = teacherPw(); $("tc-error").textContent = ""; $("tc-save").textContent = "Crear cuenta";
+  ["tc-name", "tc-email", "tc-pw"].forEach(id => ($(id).disabled = false));
+  $("teacher-dlg").showModal(); $("tc-name").focus();
+};
+$("tc-gen").onclick = () => ($("tc-pw").value = teacherPw());
+$("teacher-form").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault();
+  const name = $("tc-name").value.trim(), email = $("tc-email").value.trim().toLowerCase(), pw = $("tc-pw").value;
+  if (!name || !email || pw.length < 8) return;
+  if (!pendingTeacher && teachers.some(t => (t.email || "").toLowerCase() === email)) { $("tc-error").textContent = "Ese correo ya es maestro."; return; }
+  const btn = $("tc-save"); btn.disabled = true; $("tc-error").textContent = "";
+  try {
+    if (!pendingTeacher) {
+      btn.textContent = "Creando cuenta…";
+      const cred = await createUserWithEmailAndPassword(creatorAuth, email, pw);
+      pendingTeacher = { uid: cred.user.uid, name, email, pw };
+      await signOut(creatorAuth);
+      ["tc-name", "tc-email", "tc-pw"].forEach(id => ($(id).disabled = true));
+    }
+    btn.textContent = "Guardando perfil…";
+    const t = pendingTeacher;
+    await setDoc(doc(db, "users", t.uid), { role: "teacher", active: true, displayName: t.name, email: t.email, createdAt: serverTimestamp(), createdBy: me.uid });
+    try { await dbSet(dbRef(rtdb, `teachers/${t.uid}`), true); } catch (err) { console.warn("RTDB teachers:", err); }
+    $("teacher-dlg").close();
+    pendingTeacher = null;
+    await loadAll();
+    location.hash = "maestros";
+    alert(`✅ Cuenta creada.\n\nCorreo: ${t.email}\nContraseña temporal: ${t.pw}\n\nDáselos a ${t.name}. Entra en la misma página de inicio de Key City.`);
+  } catch (err) {
+    console.error(err);
+    const msg = {
+      "auth/email-already-in-use": "Ese correo ya tiene una cuenta en Firebase. Usa otro, o bórrala en la consola de Firebase (Authentication) y vuelve a intentar.",
+      "auth/invalid-email": "El correo no es válido.",
+      "auth/weak-password": "La contraseña es muy débil.",
+      "permission-denied": "La cuenta se creó, pero no se pudo guardar su perfil: publica las reglas nuevas de Firestore y presiona Reintentar."
+    }[err.code] || "No se pudo crear (" + (err.code || err.message) + ").";
+    $("tc-error").textContent = msg;
+    btn.textContent = pendingTeacher ? "Reintentar" : "Crear cuenta";
+  } finally { btn.disabled = false; }
+});
+
+// ---------- Escuela (solo administrador): todos los alumnos y su distribución ----------
+function renderSchool() {
+  if (!ADMIN) return;
+  const act = allStudents.filter(s => s.active);
+  const noClass = allStudents.filter(s => !allGroups.some(g => g.id === s.groupId));
+  $("sc-stats").innerHTML = [
+    ["🧑‍🏫", teachers.filter(t => t.active !== false).length, "maestros"],
+    ["🏫", allGroups.length, "clases"],
+    ["👥", act.length, "alumnos activos"],
+    ["💤", allStudents.length - act.length, "desactivados"],
+    ["❓", noClass.length, "sin clase"]
+  ].map(([i, n, l]) => `<div class="sc-stat"><span>${i}</span><b>${n}</b><small>${l}</small></div>`).join("");
+  // Por maestro → por clase, con barras del número de alumnos activos
+  const max = Math.max(1, ...allGroups.map(g => act.filter(s => s.groupId === g.id).length));
+  $("sc-dist").innerHTML = teachers.map(t => {
+    const cls = classesOf(t.id).sort((a, b) => sortEs(a.name, b.name));
+    const tot = studentsOfTeacher(t.id).length;
+    return `<div class="sc-teacher"><div class="sc-th">${avatarCircle(t, t.id, 34)}<strong>${esc(t.displayName || t.email)}</strong>
+        <span class="muted small">${plural(cls.length, "clase", "clases")} · ${plural(tot, "alumno", "alumnos")}</span></div>
+      ${cls.map(g => {
+        const n = act.filter(s => s.groupId === g.id).length;
+        return `<a class="sc-row" href="#clase/${g.id}"><span class="sc-name">${esc(g.name)}</span>
+          <span class="sc-bar" style="--bc:${esc(colorOf(g))}"><span style="width:${(n / max) * 100}%"></span></span><b>${n}</b></a>`;
+      }).join("") || `<p class="muted small">Sin clases.</p>`}</div>`;
+  }).join("") + (noClass.length ? `<p class="notice">❓ ${plural(noClass.length, "alumno no tiene", "alumnos no tienen")} clase. Búscalos abajo con el filtro "Sin clase" y muévelos con ⋯ desde Alumnos.</p>` : "");
+  $("sc-teacher").innerHTML = `<option value="">Todos los maestros</option>` + teachers.map(t => `<option value="${t.id}">${esc(t.displayName || t.email)}</option>`).join("");
+  $("sc-teacher").value = scTeacher;
+  drawSchoolTable();
+  if (!avatars) loadAvatars().then(() => { if (!$("view-escuela").hidden) drawSchoolTable(); });
+}
+let scTeacher = "";
+function drawSchoolTable() {
+  const q = $("sc-q").value.trim().toLowerCase(), st = $("sc-state").value;
+  const rows = allStudents.filter(s => {
+    const g = allGroups.find(x => x.id === s.groupId);
+    if (scTeacher && (!g || ownerOf(g) !== scTeacher)) return false;
+    if (st === "on" && !s.active) return false;
+    if (st === "off" && s.active) return false;
+    if (st === "none" && g) return false;
+    return !q || `${s.displayName} ${s.username}`.toLowerCase().includes(q);
+  }).sort((a, b) => sortEs(groupName(a.groupId), groupName(b.groupId)) || sortEs(a.displayName, b.displayName));
+  $("sc-body").innerHTML = rows.map(s => {
+    const g = allGroups.find(x => x.id === s.groupId);
+    return `<tr class="${s.active ? "" : "off"}"><td><span class="sc-st">${studentCircle(s, 28)}${esc(s.displayName || "")}</span></td>
+      <td class="muted">${esc(s.username || "")}</td>
+      <td>${g ? `<a href="#clase/${g.id}" class="tc-chip" style="--bc:${esc(colorOf(g))}">${esc(g.name)}</a>` : `<span class="muted">Sin clase</span>`}</td>
+      <td>${g ? esc(teacherName(ownerOf(g))) : "—"}</td>
+      <td>${s.active ? "✅ Activo" : "💤 Desactivado"}</td></tr>`;
+  }).join("") || `<tr><td colspan="5" class="muted">Nadie coincide.</td></tr>`;
+  $("sc-count").textContent = `${plural(rows.length, "alumno", "alumnos")} de ${allStudents.length}.`;
+}
+$("sc-q").oninput = drawSchoolTable;
+$("sc-state").onchange = drawSchoolTable;
+$("sc-teacher").onchange = e => { scTeacher = e.target.value; drawSchoolTable(); };

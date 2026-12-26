@@ -15,15 +15,15 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
   <link rel="modulepreload" href="js/avatar.js?v=336389a9">
   <link rel="modulepreload" href="js/firebase-config.js?v=8e6d6860">
-  <link rel="modulepreload" href="js/firebase.js?v=27edee02">
-  <link rel="modulepreload" href="js/buzon.js?v=982ae32e">
+  <link rel="modulepreload" href="js/firebase.js?v=1a1905a9">
+  <link rel="modulepreload" href="js/buzon.js?v=85b0d947">
   <link rel="modulepreload" href="js/grading.js?v=c8c985a1">
-  <link rel="modulepreload" href="js/profe-nav.js?v=dc0e5bb8">
+  <link rel="modulepreload" href="js/profe-nav.js?v=c882e709">
   <!-- precarga:fin -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=fb730f4f">
-  <link rel="stylesheet" href="css/profe.css?v=1cd7004c">
+  <link rel="stylesheet" href="css/profe.css?v=73464fa0">
 </head>
 <body>
   <header class="topbar">
@@ -73,6 +73,7 @@
           <div class="seg" role="group" aria-label="Vista">
             <button type="button" data-calview="week" class="on">Semana</button><button type="button" data-calview="month">Mes</button>
           </div>
+          <select id="cal-who" class="cal-who" aria-label="De quién" hidden></select>
           <button type="button" class="btn btn-sm" id="cal-prev" aria-label="Anterior">‹</button>
           <button type="button" class="btn btn-sm" id="cal-today">Hoy</button>
           <button type="button" class="btn btn-sm" id="cal-next" aria-label="Siguiente">›</button>
@@ -81,6 +82,31 @@
       <h2 id="cal-title" class="cal-title"></h2>
       <div id="cal" class="cal"></div>
       <p id="cal-empty" class="muted" hidden>Aún no tienes horarios. Ábrelos desde cada clase con el engrane ⚙️.</p>
+    </section>
+
+    <!-- MAESTROS (solo administrador) -->
+    <section id="view-maestros" class="view" hidden>
+      <div class="home-head">
+        <div><h1>Maestros</h1><p class="muted" id="t-sub">Las cuentas de maestro de la escuela.</p></div>
+        <button type="button" class="icon-round add" id="new-teacher" aria-label="Agregar maestro" title="Agregar maestro">+</button>
+      </div>
+      <div id="teacher-grid" class="teacher-grid"><p class="muted">Cargando…</p></div>
+    </section>
+
+    <!-- ESCUELA (solo administrador): todos los alumnos y cómo están repartidos -->
+    <section id="view-escuela" class="view" hidden>
+      <div class="home-head"><div><h1>Escuela</h1><p class="muted">Todos los alumnos y cómo están repartidos entre maestros y clases.</p></div></div>
+      <div id="sc-stats" class="sc-stats"></div>
+      <div class="card"><h2>Distribución</h2><div id="sc-dist"></div></div>
+      <div class="card">
+        <div class="sc-tools"><h2>Todos los alumnos</h2>
+          <input id="sc-q" type="search" placeholder="Buscar alumno o usuario…" aria-label="Buscar alumno">
+          <select id="sc-teacher" aria-label="Maestro"></select>
+          <select id="sc-state" aria-label="Estado"><option value="">Todos</option><option value="on">Activos</option><option value="off">Desactivados</option><option value="none">Sin clase</option></select>
+        </div>
+        <div class="table-wrap"><table class="sc-table"><thead><tr><th>Alumno</th><th>Usuario</th><th>Clase</th><th>Maestro</th><th>Estado</th></tr></thead><tbody id="sc-body"></tbody></table></div>
+        <p class="muted small" id="sc-count"></p>
+      </div>
     </section>
 
     <!-- MENSAJES -->
@@ -188,6 +214,7 @@
       <h2 id="cs-title">⚙️ Ajustes de la clase</h2>
       <label>Nombre <input id="cs-name" maxlength="40" required placeholder="Ej. 2°B"></label>
       <label>Libro <select id="cs-book"></select></label>
+      <label id="cs-teacher-wrap" hidden>Maestro <select id="cs-teacher"></select></label>
       <fieldset><legend>Apariencia</legend>
         <div id="cs-preview" class="cs-preview"><strong id="cs-preview-name"></strong></div>
         <p class="sub-label">Color</p>
@@ -277,6 +304,21 @@
     </form>
   </dialog>
 
+  <!-- Agregar maestro (solo administrador) -->
+  <dialog id="teacher-dlg" class="kc-dlg">
+    <form id="teacher-form" method="dialog">
+      <h2>🧑‍🏫 Nuevo maestro</h2>
+      <label>Nombre <input id="tc-name" maxlength="40" required placeholder="Ej. Laura Pérez"></label>
+      <label>Correo <input id="tc-email" type="email" required placeholder="nombre@englishkey.edu.mx" autocomplete="off"></label>
+      <label>Contraseña temporal <span class="pw-line"><input id="tc-pw" minlength="8" required autocomplete="off"><button type="button" class="btn btn-sm" id="tc-gen">🎲 Otra</button></span></label>
+      <p class="muted small">Dásela al maestro; la puede cambiar en Mi perfil.</p>
+      <p id="tc-error" class="error"></p>
+      <div class="actions dlg-actions"><span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button class="btn btn-primary" value="save" id="tc-save">Crear cuenta</button></div>
+    </form>
+  </dialog>
+
   <!-- Calificaciones de un alumno -->
   <dialog id="grades-dlg" class="kc-dlg">
     <div class="dlg-head"><h2 id="gr-title">Calificaciones</h2><button type="button" class="th-close" data-close aria-label="Cerrar">✕</button></div>
@@ -284,6 +326,6 @@
   </dialog>
 
   <div id="print-area"></div>
-  <script type="module" src="js/admin.js?v=0aba066e"></script>
+  <script type="module" src="js/admin.js?v=85ab3a46"></script>
 </body>
 </html>
