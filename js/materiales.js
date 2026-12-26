@@ -8,6 +8,7 @@ import {
   collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { mountTeacherNav } from "./profe-nav.js?v=16dc5eff";
+import { TEMPLATES, templateOf, parseItems, itemsToText, checkItems } from "./juegos.js?v=1c84b6a0";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
@@ -120,7 +121,7 @@ function card(m) {
   const assigned = m.groupIds.filter(g => mine.has(g)).map(g => groups.find(x => x.id === g)?.name).filter(Boolean);
   const where = [bookTitle(m.bookId), unitLabel(m)].filter(Boolean).join(" · ");
   return `<article class="mt-card" style="--mc:var(--mc-${c.id})">
-    <div class="mt-top"><span>${c.icon} ${c.label}</span>${m.file ? `<span class="mt-kind">📎 Archivo</span>` : `<span class="mt-kind">🔗 Enlace</span>`}
+    <div class="mt-top"><span>${c.icon} ${c.label}</span>${m.game ? `<span class="mt-kind">${templateOf(m.game.template)?.icon || "🎲"} ${esc(templateOf(m.game.template)?.label || "Juego")}</span>` : m.file ? `<span class="mt-kind">📎 Archivo</span>` : `<span class="mt-kind">🔗 Enlace</span>`}
       ${canEdit(m) ? `<button type="button" class="mt-edit" data-edit="${m.id}" aria-label="Editar ${esc(m.title)}" title="Editar">✏️</button>` : ""}</div>
     <div class="mt-body">
       <h3>${esc(m.title)}</h3>
@@ -130,9 +131,11 @@ function card(m) {
       <p class="mt-by">Subido por ${esc(authorName(m))}${authorOf(m) === me.uid ? " (tú)" : ""}</p>
       <div class="mt-assigned">${assigned.length ? `✅ En ${assigned.map(esc).join(", ")}` : `<span class="muted">No está en tus clases</span>`}</div>
       <div class="mt-actions">
-        <button type="button" class="btn btn-sm" data-open="${m.id}">Ver</button>
+        <button type="button" class="btn btn-sm" data-open="${m.id}">${m.game ? "Probar" : "Ver"}</button>
         <button type="button" class="btn btn-sm btn-primary" data-assign="${m.id}">${assigned.length ? "Cambiar clases" : "Asignar"}</button>
+        ${m.game ? `<button type="button" class="btn btn-sm btn-ghost" data-scores="${m.id}" title="Puntajes de tus alumnos">📊</button>` : ""}
       </div>
+      ${m.game?.template === "vivo" ? `<a class="btn btn-sm mt-live" href="vivo.html?id=${m.id}">🏆 Jugar en vivo con una clase</a>` : ""}
     </div>
   </article>`;
 }
@@ -190,6 +193,7 @@ function render() {
 
 // ---------- Abrir un material ----------
 async function openMaterial(m) {
+  if (m.game) { location.href = `juego.html?id=${encodeURIComponent(m.id)}`; return; }
   if (!m.file) { window.open(m.url, "_blank", "noopener"); return; }
   const w = window.open("", "_blank");
   try {
@@ -210,9 +214,38 @@ document.querySelector("main").addEventListener("click", e => {
   const ed = t.closest("[data-edit]"); if (ed) return openEditor(mats.find(m => m.id === ed.dataset.edit));
   const as = t.closest("[data-assign]"); if (as) return openAssign("m", mats.find(m => m.id === as.dataset.assign));
   const ax = t.closest("[data-assign-exam]"); if (ax) return openAssign("e", exams.find(x => x.id === ax.dataset.assignExam));
+  const sc = t.closest("[data-scores]"); if (sc) return showScores(mats.find(m => m.id === sc.dataset.scores));
   const cx = t.closest("[data-copy-exam]"); if (cx) return openAssign("c", exams.find(x => x.id === cx.dataset.copyExam));
 });
 document.querySelectorAll("dialog [data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
+
+// ---------- Puntajes de un juego (solo tus alumnos) ----------
+async function showScores(m) {
+  $("sc-title").textContent = `📊 ${m.title}`;
+  $("sc-body").innerHTML = `<p class="muted">Cargando…</p>`;
+  $("sc-dlg").showModal();
+  try {
+    const [sc, us] = await Promise.all([
+      getDocs(query(collection(db, "gameScores"), where("gameId", "==", m.id))),
+      getDocs(query(collection(db, "users"), where("role", "==", "student")))
+    ]);
+    // Tus clases donde está asignado (si no está en ninguna, todas tus clases)
+    const assignedMine = m.groupIds.filter(g => myGroupIds().has(g));
+    const mine = new Set(assignedMine.length ? assignedMine : myGroupIds());
+    const byUid = Object.fromEntries(sc.docs.map(d => [d.data().uid, d.data()]));
+    const rows = us.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(s => mine.has(s.groupId) && (s.active || byUid[s.id]))
+      .map(s => ({ s, r: byUid[s.id] }))
+      .sort((a, b) => sortEs(groups.find(g => g.id === a.s.groupId)?.name, groups.find(g => g.id === b.s.groupId)?.name) || (b.r?.best ?? -1) - (a.r?.best ?? -1) || sortEs(a.s.displayName, b.s.displayName));
+    const played = rows.filter(x => x.r);
+    const avg = played.length ? Math.round(played.reduce((a, x) => a + x.r.best, 0) / played.length) : 0;
+    $("sc-body").innerHTML = rows.length ? `<p class="muted small">${played.length} de ${rows.length} ya jugaron${played.length ? ` · promedio de su mejor puntaje: ${avg}%` : ""}.</p>
+      <div class="table-wrap"><table class="sc-table"><thead><tr><th>Alumno</th><th>Clase</th><th>Mejor</th><th>Último</th><th>Veces</th></tr></thead><tbody>
+      ${rows.map(({ s, r }) => `<tr class="${r ? "" : "off"}"><td>${esc(s.displayName)}</td><td>${esc(groups.find(g => g.id === s.groupId)?.name || "")}</td>
+        <td>${r ? `<b>${r.best}%</b>` : "—"}</td><td>${r ? r.last + "%" : "—"}</td><td>${r?.plays ?? 0}</td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="muted">No tienes alumnos en tus clases todavía.</p>`;
+  } catch (err) { $("sc-body").innerHTML = `<p class="error">No se pudieron cargar (${esc(err.code || err.message)}).</p>`; }
+}
 
 // ---------- Asignar a mis clases ----------
 let assigning = null;
@@ -274,7 +307,40 @@ async function copyExam(x, picked) {
 
 // ---------- Nuevo / editar ----------
 $("md-cat").innerHTML = CATS.map(c => `<option value="${c.id}">${c.icon} ${c.label}</option>`).join("");
-let editing = null, draftTags = [], newFile = null; // newFile: { name, type, size, data }
+let editing = null, draftTags = [], newFile = null;
+let gameTpl = ""; // "" = juego externo (enlace); si no, la plantilla de Key City
+$("md-tpls").innerHTML = `<button type="button" class="md-tpl" data-tpl=""><span>🔗</span><b>Enlace externo</b><small>Wordwall, Genially, Educaplay…</small></button>` +
+  Object.entries(TEMPLATES).map(([id, t]) => `<button type="button" class="md-tpl" data-tpl="${id}"><span>${t.icon}</span><b>${t.label}</b><small>${t.desc}</small></button>`).join("");
+$("md-tpls").addEventListener("click", e => { const b = e.target.closest("[data-tpl]"); if (b) { gameTpl = b.dataset.tpl; syncGame(); if (gameTpl) $("mg-text").focus(); } });
+function syncGame() {
+  const isGame = $("md-cat").value === "juegos", t = isGame && templateOf(gameTpl);
+  $("md-game-pick").hidden = !isGame;
+  $("md-tpls").querySelectorAll(".md-tpl").forEach(b => b.classList.toggle("on", isGame && b.dataset.tpl === gameTpl));
+  $("md-game").hidden = !t;
+  $("md-kind-wrap").hidden = !!t;
+  if (t) { $("md-url-wrap").hidden = true; $("md-file-wrap").hidden = true; } else syncKind();
+  if (t) {
+    $("mg-label").textContent = `${t.icon} ${t.label}`;
+    $("mg-help").textContent = t.help;
+    $("mg-text").placeholder = t.example;
+    $("mg-time-wrap").hidden = !t.live;
+    gameStatus();
+  }
+}
+function gameStatus() {
+  const t = templateOf(gameTpl);
+  if (!t) return;
+  const { items, bad } = parseItems(gameTpl, $("mg-text").value);
+  const err = items.length || bad.length ? checkItems(gameTpl, items, bad) : "";
+  $("mg-status").className = "small " + (err ? "error" : "ok-text");
+  $("mg-status").textContent = err || (items.length ? (gameTpl === "vivo" ? `✓ ${items.length === 1 ? "1 pregunta lista" : items.length + " preguntas listas"}.` : `✓ ${items.length} ${gameTpl === "relacionar" || gameTpl === "memorama" ? (items.length === 1 ? "par listo" : "pares listos") : (items.length === 1 ? "elemento listo" : "elementos listos")}.`) : "");
+}
+$("mg-text").oninput = gameStatus;
+$("mg-example").onclick = () => {
+  if ($("mg-text").value.trim() && !confirm("¿Reemplazar lo que escribiste con el ejemplo?")) return;
+  $("mg-text").value = templateOf(gameTpl).example; gameStatus();
+};
+$("md-cat").addEventListener("change", syncGame); // newFile: { name, type, size, data }
 const MAX_FILE = 700 * 1024;
 $("new-mat").onclick = () => openEditor(null);
 // Paso 1 (solo al agregar): elegir el tipo
@@ -297,9 +363,11 @@ function goStep2() {
   $("md-cat").value = pickedCat;
   $("md-title").textContent = `${c.icon} Nuevo material: ${c.label}`;
   $("md-kc-note").hidden = pickedCat !== "examenes";
+  if (pickedCat === "juegos" && !editing) gameTpl = gameTpl || "orden";
   // Lo más común para cada tipo
   if (!$("md-url").value && !newFile) $("md-kind").value = ["lecturas", "examenes", "actividades"].includes(pickedCat) ? "file" : "link";
   syncKind();
+  syncGame();
   showStep(2);
   $("md-name").focus();
 }
@@ -320,6 +388,9 @@ function openEditor(m) {
   fillUnits($("md-unit"), $("md-book").value, "— Toda la unidad / ninguna —");
   $("md-unit").value = m?.unitId || $("f-unit").value || "";
   draftTags = [...(m?.tags || [])];
+  gameTpl = m?.game?.template || (m && categoryOf(m) === "juegos" ? "" : "");
+  $("mg-text").value = m?.game ? itemsToText(m.game.template, m.game.items) : "";
+  $("mg-time").value = String(m?.game?.time || 20);
   drawDraftTags();
   $("md-tags").value = "";
   $("md-groups").innerHTML = groups.map(g => `<label><input type="checkbox" value="${g.id}" ${m?.groupIds.includes(g.id) ? "checked" : ""}> ${esc(g.name)}</label>`).join("")
@@ -327,6 +398,7 @@ function openEditor(m) {
   $("md-delete").hidden = !m;
   $("md-error").textContent = "";
   syncKind();
+  syncGame();
   // Al agregar: primero el tipo. Al editar: directo al formulario (el tipo se puede cambiar ahí)
   $("md-back").hidden = !!m;
   $("md-cat-wrap").hidden = !m;
@@ -369,16 +441,25 @@ $("mat-form").addEventListener("submit", async e => {
   if (e.submitter?.value !== "save") return;
   e.preventDefault();
   if ($("md-tags").value.trim()) { addTags($("md-tags").value); $("md-tags").value = ""; }
-  const title = $("md-name").value.trim(), category = $("md-cat").value, isFile = $("md-kind").value === "file";
+  const title = $("md-name").value.trim(), category = $("md-cat").value;
+  const tpl = category === "juegos" ? gameTpl : "";
+  const isFile = !tpl && $("md-kind").value === "file";
   const url = $("md-url").value.trim();
   if (!title) return;
-  if (!isFile && !/^https?:\/\//i.test(url)) { $("md-error").textContent = "Pega el enlace completo (empieza con https://)."; return; }
+  let game = null;
+  if (tpl) {
+    const { items, bad } = parseItems(tpl, $("mg-text").value);
+    const err = checkItems(tpl, items, bad);
+    if (err) { $("md-error").textContent = err; return; }
+    game = { template: tpl, items, ...(templateOf(tpl).live ? { time: Number($("mg-time").value) || 20 } : {}) };
+  }
+  if (!tpl && !isFile && !/^https?:\/\//i.test(url)) { $("md-error").textContent = "Pega el enlace completo (empieza con https://)."; return; }
   if (isFile && !newFile && !editing?.file) { $("md-error").textContent = "Elige el archivo que quieres subir."; return; }
   const picked = [...$("md-groups").querySelectorAll("input:checked")].map(i => i.value);
   const bookId = $("md-book").value, unitId = $("md-unit").value;
   // Cómo lo abre el alumno
-  let type = catOf(category).type;
-  if (!isFile && /youtu\.?be|vimeo\.com/i.test(url)) type = "video";
+  let type = tpl ? "kcgame" : catOf(category).type;
+  if (!tpl && !isFile && /youtu\.?be|vimeo\.com/i.test(url)) type = "video";
   if (isFile) type = /^audio\//.test((newFile || editing.file).type) ? "audio" : /^video\//.test((newFile || editing.file).type) ? "video" : "pdf";
   const fileMeta = isFile ? (newFile ? { name: newFile.name, type: newFile.type, size: newFile.size } : editing.file) : null;
   const withUnit = !!(bookId && unitId);
@@ -393,14 +474,15 @@ $("mat-form").addEventListener("submit", async e => {
         bookId: bookId || deleteField(),
         unitId: withUnit ? unitId : deleteField(),
         unit: withUnit ? unitTitle(bookId, unitId) : (bookId || editing.unitId ? deleteField() : (editing.unit || deleteField())),
-        url: isFile ? deleteField() : url,
-        file: fileMeta || deleteField()
+        url: isFile || tpl ? deleteField() : url,
+        file: fileMeta || deleteField(),
+        game: game || deleteField()
       });
     } else {
       const data = { ...base, createdBy: me.uid, createdByName: meProfile.displayName || "", createdAt: serverTimestamp() };
       if (bookId) data.bookId = bookId;
       if (withUnit) Object.assign(data, { unitId, unit: unitTitle(bookId, unitId) });
-      if (isFile) data.file = fileMeta; else data.url = url;
+      if (game) data.game = game; else if (isFile) data.file = fileMeta; else data.url = url;
       id = (await addDoc(collection(db, "materials"), data)).id;
     }
     if (isFile && newFile) await setDoc(doc(db, "materialFiles", id), { data: newFile.data });

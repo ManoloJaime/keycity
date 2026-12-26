@@ -31,6 +31,22 @@ if (profile?.role === "student" && profile.active === true) {
   });
 }
 
+// Juego en vivo de su clase: aviso morado para entrar
+if (profile?.role === "student" && profile.active === true && profile.groupId && !location.pathname.endsWith("vivo.html")) {
+  const { getDatabase, ref, onValue } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+  const { app } = await import("./firebase.js?v=c19f1cc2");
+  const gb = document.createElement("a");
+  gb.className = "game-banner";
+  gb.href = "vivo.html";
+  gb.hidden = true;
+  (document.querySelector("nav.districts") || document.querySelector(".topbar"))?.after(gb);
+  onValue(ref(getDatabase(app), `live/${profile.groupId}`), s => {
+    const v = s.val();
+    gb.hidden = !v;
+    if (v) gb.innerHTML = `🏆 <b>¡Juego en vivo!</b> ${v.title ? "“" + v.title.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])) + "”" : ""} · ${v.state === "lobby" ? "Entra ya" : "Entrar"} →`;
+  }, () => {});
+}
+
 // Buzón privado con el profe: botón 📬 arriba (con cuántos mensajes nuevos hay) y un aviso amarillo
 if (profile?.role === "student" && profile.active === true) {
   const { openThread, watchStudentInbox, startPresence } = await import("./buzon.js?v=a659fb61");

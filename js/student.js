@@ -17,7 +17,8 @@ const TYPES = {
   audio:    { icon: "🎧", label: "Audio", action: "Escuchar" },
   game:     { icon: "🎮", label: "Juego", action: "Jugar" },
   practice: { icon: "🎯", label: "Práctica", action: "Practicar" },
-  link:     { icon: "🔗", label: "Página web", action: "Abrir" }
+  link:     { icon: "🔗", label: "Página web", action: "Abrir" },
+  kcgame:   { icon: "🎲", label: "Juego", action: "Jugar" }
 };
 
 let units = [], items = [], extras = [];
@@ -107,6 +108,7 @@ document.querySelector("main").addEventListener("click", e => {
   const it = (kind === "b" ? items : extras).find(x => x.id === id);
   if (it.type === "practice") { location.href = `examen.html?id=${encodeURIComponent(it.examId)}`; return; }
   if (it.file) { openFile(it); return; }
+  if (it.type === "kcgame") { location.href = `juego.html?id=${encodeURIComponent(it.id)}`; return; }
   const src = it.type === "game" ? (GAME_EMBED.test(it.url) ? it.url : null) : embedUrl(it.url);
   if (!src) { window.open(it.url, "_blank", "noopener"); return; }
   $("viewer-title").textContent = it.title;

@@ -225,3 +225,6 @@ dialog.thread[open] { display: flex; flex-direction: column; }
 .th-file > span:first-child { font-size: 1.6rem; }
 .th-file .grow { min-width: 0; }
 .th-head .online-dot { width: .6em; height: .6em; }
+.game-banner { display: block; margin: .6em auto; max-width: 1100px; padding: .8em 1.1em; border-radius: 14px; background: linear-gradient(90deg, #46178f, #864cbf); color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 6px 18px rgba(70,23,143,.35); animation: gb-pulse 1.8s ease-in-out infinite; }
+.game-banner[hidden] { display: none; }
+@keyframes gb-pulse { 50% { transform: scale(1.015); } }

@@ -408,3 +408,21 @@ button.mt-tag:hover { background: #e7e0d2; }
 .md-head { display: flex; align-items: center; gap: .6em; }
 .md-head h2 { margin: 0; }
 #mat-form[hidden], #md-step1[hidden] { display: none; }
+
+/* Juegos: plantillas en el editor */
+.md-q { font-weight: 800; margin: .4em 0 .3em; }
+.md-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5em; margin-bottom: .8em; }
+.md-tpl { display: flex; flex-direction: column; align-items: flex-start; gap: .15em; text-align: left; padding: .7em .8em; border-radius: 12px; border: 2px solid var(--line, #e6e0d4);
+  background: #fff; cursor: pointer; font: inherit; color: var(--ink, #23263a); transition: transform .2s cubic-bezier(.34,1.56,.64,1), border-color .15s; }
+.md-tpl span { font-size: 1.5rem; }
+.md-tpl b { font-size: .92rem; }
+.md-tpl small { font-size: .74rem; color: #777; line-height: 1.25; }
+.md-tpl:hover { transform: translateY(-2px); border-color: var(--mc-juegos); }
+.md-tpl.on { border-color: var(--mc-juegos); background: #fff0f5; box-shadow: 0 0 0 3px rgba(255,93,143,.25); }
+.md-game { background: #faf7f1; border-radius: 12px; padding: .8em; margin-bottom: .6em; }
+.md-game[hidden], #md-game-pick[hidden] { display: none; }
+.md-game-head { display: flex; align-items: center; justify-content: space-between; gap: .5em; }
+.md-game textarea { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; width: 100%; }
+.ok-text { color: #16794a; font-weight: 700; }
+.mt-live { margin: 0 .95em .95em; background: linear-gradient(90deg, #46178f, #864cbf); color: #fff; text-align: center; }
+.mt-live:hover { filter: brightness(1.1); }

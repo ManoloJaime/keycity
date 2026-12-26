@@ -15,15 +15,16 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
   <link rel="modulepreload" href="js/firebase-config.js?v=8e6d6860">
   <link rel="modulepreload" href="js/firebase.js?v=c19f1cc2">
+  <link rel="modulepreload" href="js/juegos.js?v=1c84b6a0">
   <link rel="modulepreload" href="js/avatar.js?v=336389a9">
   <link rel="modulepreload" href="js/buzon.js?v=a659fb61">
   <link rel="modulepreload" href="js/profe-nav.js?v=16dc5eff">
   <!-- precarga:fin -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=7d3ddd2a">
+  <link rel="stylesheet" href="css/style.css?v=202370c0">
   <link rel="stylesheet" href="css/escuela.css?v=97d74fb1">
-  <link rel="stylesheet" href="css/profe.css?v=211bd859">
+  <link rel="stylesheet" href="css/profe.css?v=47c696c5">
 </head>
 <body>
   <header class="topbar">
@@ -76,10 +77,14 @@
     <form id="mat-form" method="dialog">
       <div class="md-head"><button type="button" class="btn btn-ghost btn-sm" id="md-back">← Atrás</button><h2 id="md-title">➕ Nuevo material</h2></div>
       <p id="md-kc-note" class="notice small" hidden>¿Quieres un examen con preguntas que Key City califique solo? Créalo en <a href="profe-examenes.html">📝 Exámenes</a>. Aquí puedes subir exámenes en PDF, Word o enlaces.</p>
+      <div id="md-game-pick" hidden>
+        <p class="md-q">¿Qué tipo de juego?</p>
+        <div id="md-tpls" class="md-tpls" role="radiogroup" aria-label="Plantilla de juego"></div>
+      </div>
       <label>Título <input id="md-name" maxlength="100" required placeholder="Ej. Reading: My best friend"></label>
       <div class="row">
         <label id="md-cat-wrap">Tipo <select id="md-cat"></select></label>
-        <label>Contenido
+        <label id="md-kind-wrap">Contenido
           <select id="md-kind"><option value="link">🔗 Enlace (Drive, YouTube, página…)</option><option value="file">📎 Subir archivo (máx. 700 KB)</option></select>
         </label>
       </div>
@@ -87,6 +92,14 @@
       <div id="md-file-wrap" hidden>
         <label class="btn btn-sm" style="display:inline-block;margin:0">📎 Elegir archivo<input id="md-file" type="file" hidden></label>
         <span id="md-file-name" class="muted small"></span>
+      </div>
+      <div id="md-game" class="md-game" hidden>
+        <div class="md-game-head"><b id="mg-label"></b><button type="button" class="btn btn-ghost btn-sm" id="mg-example">Usar un ejemplo</button></div>
+        <p class="muted small" id="mg-help"></p>
+        <textarea id="mg-text" rows="7" spellcheck="false" aria-label="Contenido del juego"></textarea>
+        <p class="small" id="mg-status"></p>
+        <label id="mg-time-wrap" hidden>Tiempo por pregunta
+          <select id="mg-time"><option value="10">10 segundos</option><option value="20" selected>20 segundos</option><option value="30">30 segundos</option><option value="60">1 minuto</option></select></label>
       </div>
       <label>Descripción <textarea id="md-desc" rows="2" maxlength="400" placeholder="Para qué sirve, nivel, instrucciones…"></textarea></label>
       <div class="row">
@@ -121,6 +134,12 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/materiales.js?v=2b70d908"></script>
+  <!-- Puntajes de un juego -->
+  <dialog id="sc-dlg" class="kc-dlg">
+    <div class="dlg-head"><h2 id="sc-title">Puntajes</h2><button type="button" class="th-close" data-close aria-label="Cerrar">✕</button></div>
+    <div id="sc-body"></div>
+  </dialog>
+
+  <script type="module" src="js/materiales.js?v=5b3e2589"></script>
 </body>
 </html>

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Key City · Juego</title>
+  <!-- precarga:inicio (la escribe kc_build.py) -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
+  <link rel="modulepreload" href="js/firebase-config.js?v=8e6d6860">
+  <link rel="modulepreload" href="js/firebase.js?v=c19f1cc2">
+  <link rel="modulepreload" href="js/juegos.js?v=1c84b6a0">
+  <!-- precarga:fin -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=202370c0">
+  <link rel="stylesheet" href="css/juegos.css?v=514774cf"><link rel="stylesheet" href="css/profe.css?v=47c696c5">
+</head>
+<body class="game-page">
+  <header class="topbar">
+    <div class="brand"><span class="site-name">Key City</span><small id="g-sub">Juegos</small></div>
+    <div class="who"><a class="btn btn-ghost btn-sm" id="g-back" href="app.html">← Volver</a></div>
+  </header>
+  <main class="game-wrap">
+    <div class="game-head">
+      <div><p class="muted small" id="g-kind"></p><h1 id="g-title">Cargando…</h1></div>
+      <div class="game-meta"><span id="g-progress"></span><span id="g-score"></span></div>
+    </div>
+    <div class="g-bar"><span id="g-bar"></span></div>
+    <section id="g-stage" class="g-stage" aria-live="polite"></section>
+  </main>
+  <script type="module" src="js/juego.js?v=84994785"></script>
+</body>
+</html>
