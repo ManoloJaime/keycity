@@ -397,3 +397,14 @@ button.mt-tag:hover { background: #e7e0d2; }
 .mt-actions { display: flex; gap: .5em; margin-top: auto; padding-top: .6em; }
 .mt-empty { grid-column: 1 / -1; text-align: center; padding: 2.5em 1em; background: #fff; border-radius: var(--radius); }
 .mt-h2 { margin: 1.6em 0 .2em; }
+
+/* Nuevo material, paso 1: tipo */
+.md-cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .6em; margin: .8em 0 .4em; }
+.md-cat { display: flex; flex-direction: column; align-items: center; gap: .3em; padding: 1em .5em; border-radius: 14px; border: 2px solid var(--line, #e6e0d4);
+  background: #fff; cursor: pointer; font: inherit; color: var(--ink, #23263a); transition: transform .2s cubic-bezier(.34,1.56,.64,1), border-color .15s; }
+.md-cat span { font-size: 2rem; }
+.md-cat:hover { transform: translateY(-3px); border-color: var(--mc); }
+.md-cat.on { border-color: var(--mc); background: color-mix(in srgb, var(--mc) 12%, #fff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc) 30%, transparent); }
+.md-head { display: flex; align-items: center; gap: .6em; }
+.md-head h2 { margin: 0; }
+#mat-form[hidden], #md-step1[hidden] { display: none; }

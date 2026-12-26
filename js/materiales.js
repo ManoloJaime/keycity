@@ -277,6 +277,34 @@ $("md-cat").innerHTML = CATS.map(c => `<option value="${c.id}">${c.icon} ${c.lab
 let editing = null, draftTags = [], newFile = null; // newFile: { name, type, size, data }
 const MAX_FILE = 700 * 1024;
 $("new-mat").onclick = () => openEditor(null);
+// Paso 1 (solo al agregar): elegir el tipo
+let pickedCat = "";
+$("md-cats").innerHTML = CATS.map(c => `<button type="button" role="radio" aria-checked="false" class="md-cat" data-cat="${c.id}" style="--mc:var(--mc-${c.id})"><span>${c.icon}</span><b>${c.label}</b></button>`).join("");
+function showStep(n) {
+  $("md-step1").hidden = n !== 1;
+  $("mat-form").hidden = n !== 2;
+}
+function pickCat(id) {
+  pickedCat = id;
+  $("md-cats").querySelectorAll(".md-cat").forEach(b => { const on = b.dataset.cat === id; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+  $("md-next").disabled = !id;
+}
+$("md-cats").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (b) pickCat(b.dataset.cat); });
+$("md-cats").addEventListener("dblclick", e => { const b = e.target.closest("[data-cat]"); if (b) { pickCat(b.dataset.cat); goStep2(); } });
+function goStep2() {
+  if (!pickedCat) return;
+  const c = catOf(pickedCat);
+  $("md-cat").value = pickedCat;
+  $("md-title").textContent = `${c.icon} Nuevo material: ${c.label}`;
+  $("md-kc-note").hidden = pickedCat !== "examenes";
+  // Lo más común para cada tipo
+  if (!$("md-url").value && !newFile) $("md-kind").value = ["lecturas", "examenes", "actividades"].includes(pickedCat) ? "file" : "link";
+  syncKind();
+  showStep(2);
+  $("md-name").focus();
+}
+$("md-next").onclick = goStep2;
+$("md-back").onclick = () => { showStep(1); $("md-cats").querySelector(".on")?.focus(); };
 function openEditor(m) {
   editing = m;
   $("md-title").textContent = m ? "✏️ Editar material" : "➕ Nuevo material";
@@ -299,8 +327,13 @@ function openEditor(m) {
   $("md-delete").hidden = !m;
   $("md-error").textContent = "";
   syncKind();
+  // Al agregar: primero el tipo. Al editar: directo al formulario (el tipo se puede cambiar ahí)
+  $("md-back").hidden = !!m;
+  $("md-cat-wrap").hidden = !m;
+  $("md-kc-note").hidden = true;
   $("mat-dlg").showModal();
-  $("md-name").focus();
+  if (m) { showStep(2); $("md-name").focus(); }
+  else { pickCat(tab !== "todos" ? tab : ""); showStep(1); ($("md-cats").querySelector(".on") || $("md-cats").querySelector(".md-cat")).focus(); }
 }
 const syncKind = () => { const f = $("md-kind").value === "file"; $("md-url-wrap").hidden = f; $("md-file-wrap").hidden = !f; };
 $("md-kind").onchange = syncKind;

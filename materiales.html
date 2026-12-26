@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=7d3ddd2a">
   <link rel="stylesheet" href="css/escuela.css?v=97d74fb1">
-  <link rel="stylesheet" href="css/profe.css?v=53bee473">
+  <link rel="stylesheet" href="css/profe.css?v=211bd859">
 </head>
 <body>
   <header class="topbar">
@@ -63,11 +63,22 @@
 
   <!-- Nuevo / editar material -->
   <dialog id="mat-dlg" class="kc-dlg">
+    <!-- Paso 1: tipo de material -->
+    <div id="md-step1">
+      <h2>➕ Nuevo material</h2>
+      <p class="muted">¿Qué tipo de material quieres subir?</p>
+      <div id="md-cats" class="md-cats" role="radiogroup" aria-label="Tipo de material"></div>
+      <div class="actions dlg-actions"><span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button type="button" class="btn btn-primary" id="md-next" disabled>Siguiente →</button></div>
+    </div>
+    <!-- Paso 2: lo demás -->
     <form id="mat-form" method="dialog">
-      <h2 id="md-title">➕ Nuevo material</h2>
+      <div class="md-head"><button type="button" class="btn btn-ghost btn-sm" id="md-back">← Atrás</button><h2 id="md-title">➕ Nuevo material</h2></div>
+      <p id="md-kc-note" class="notice small" hidden>¿Quieres un examen con preguntas que Key City califique solo? Créalo en <a href="profe-examenes.html">📝 Exámenes</a>. Aquí puedes subir exámenes en PDF, Word o enlaces.</p>
       <label>Título <input id="md-name" maxlength="100" required placeholder="Ej. Reading: My best friend"></label>
       <div class="row">
-        <label>Tipo <select id="md-cat"></select></label>
+        <label id="md-cat-wrap">Tipo <select id="md-cat"></select></label>
         <label>Contenido
           <select id="md-kind"><option value="link">🔗 Enlace (Drive, YouTube, página…)</option><option value="file">📎 Subir archivo (máx. 700 KB)</option></select>
         </label>
@@ -110,6 +121,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/materiales.js?v=0d19aa05"></script>
+  <script type="module" src="js/materiales.js?v=2b70d908"></script>
 </body>
 </html>
