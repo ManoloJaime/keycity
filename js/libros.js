@@ -119,13 +119,17 @@ async function importBook(data) {
 
 // Prácticas → Exámenes y su tema del libro · Juegos y archivos → Materiales. Lo que ya exista se salta.
 const MAX_FILE_CHARS = 1000000; // un documento de Firestore guarda hasta ~1 MB
+// Nombres tolerantes: sin mayúsculas, acentos ni signos; una unidad también se reconoce por su número ("Unit 1" = "1 We are family")
+const loose = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const unitNum = s => (String(s || "").match(/\d+/) || [])[0];
 async function importMaterials(data, progress) {
-  const bk = books.find(b => b.title === data.book);
+  const bk = books.find(b => b.title === data.book) || books.find(b => loose(b.title) === loose(data.book));
   if (!bk) return alert(`Primero importa el libro "${data.book}".`);
   const { units: us, items: its } = await loadBook(bk.id, true);
   const { practices: ps = [], materials: ms = [] } = data;
-  const unitOf = x => us.find(u => u.title === x.unitTitle);
-  const topicOf = x => unitOf(x)?.topics.find(t => t.title === x.topic);
+  const unitOf = x => us.find(u => u.title === x.unitTitle) || us.find(u => loose(u.title) === loose(x.unitTitle))
+    || (unitNum(x.unitTitle) && us.filter(u => unitNum(u.title) === unitNum(x.unitTitle)).length === 1 ? us.find(u => unitNum(u.title) === unitNum(x.unitTitle)) : null);
+  const topicOf = x => { const ts = unitOf(x)?.topics || []; return ts.find(t => t.title === x.topic) || ts.find(t => loose(t.title) === loose(x.topic)); };
   const lost = [...ps.filter(p => !topicOf(p)), ...ms.filter(m => !unitOf(m))];
   if (lost.length) return alert(`No encontré la unidad o el tema de:\n${lost.map(x => x.title).join("\n")}\n\nRevisa que no hayas cambiado sus nombres en el libro.`);
   // Cada pregunta necesita su respuesta en el formato de Key City: answers[id] = { correct: … }
@@ -156,7 +160,7 @@ async function importMaterials(data, progress) {
   }
   for (const { data: content, unitTitle, ...m } of newMs) {
     progress(`Importando ${++n} de ${total}…`);
-    const u = us.find(x => x.title === unitTitle), ref = doc(collection(db, "materials"));
+    const u = unitOf({ unitTitle }), ref = doc(collection(db, "materials"));
     await setDoc(ref, { tags: [], ...m, bookId: bk.id, unitId: u.id, unit: u.title, groupIds: [], shared: false, ...author });
     if (content) {
       try { await setDoc(doc(db, "materialFiles", ref.id), { data: content }); }
