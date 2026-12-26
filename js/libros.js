@@ -1,10 +1,10 @@
-import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=1a1905a9";
+import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=c19f1cc2";
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp,
   query, where, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { newId } from "./grading.js?v=c8c985a1";
-import { mountTeacherNav } from "./profe-nav.js?v=c882e709";
+import { mountTeacherNav } from "./profe-nav.js?v=545fafd5";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();

@@ -1,8 +1,8 @@
-import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=1a1905a9";
+import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=c19f1cc2";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=31aa41f2";
-import { mountTeacherNav } from "./profe-nav.js?v=c882e709";
+import { rtdb, watchMyCalls, createCall, endCall, joinCall, callMode } from "./llamada.js?v=e8f5bbb8";
+import { mountTeacherNav } from "./profe-nav.js?v=545fafd5";
 import { noiseFilter, videoPipeline, hasOverlay, overlayBoxes, decodeGif } from "./efectos.js?v=2c34896f";
 
 const { user, profile } = await requireRole(["teacher", "student"]);

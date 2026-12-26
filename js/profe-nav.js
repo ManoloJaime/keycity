@@ -1,6 +1,6 @@
 // Barra lateral del profe: Mi perfil, Mis clases, La Plaza, herramientas y Cerrar sesión.
 // Se pone en todas las páginas del profe. Se puede plegar (solo íconos); en celular se abre con ☰.
-import { app, db, esc, logout, roleBadge, isAdmin, ownerOf } from "./firebase.js?v=1a1905a9";
+import { app, db, esc, logout, roleBadge, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
 import { avatarHtml, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 
 const $ = id => document.getElementById(id);
@@ -118,14 +118,23 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
 
   // Mensajes sin leer de tus alumnos (en segundo plano)
   const idle0 = window.requestIdleCallback || (fn => setTimeout(fn, 500));
-  idle0(() => Promise.all([import("./buzon.js"), myStudentIds(uid)]).then(([m, mine]) => m.watchTeacherInbox(raw => {
-    // Solo las conversaciones con alumnos de tus clases
-    const all = mine ? Object.fromEntries(Object.entries(raw).filter(([sid]) => mine.has(sid))) : raw;
-    const n = Object.values(all).reduce((a, x) => a + (Number(x?.unreadT) || 0), 0);
-    const b = $("tnav-unread");
-    if (b) { b.hidden = !n; b.textContent = n > 99 ? "99+" : n; }
-    document.dispatchEvent(new CustomEvent("kc-inbox", { detail: all }));
-  })).catch(e => console.warn(e)));
+  let stu = 0, staff = 0;
+  const paint = () => { const n = stu + staff, b = $("tnav-unread"); if (b) { b.hidden = !n; b.textContent = n > 99 ? "99+" : n; } };
+  idle0(() => Promise.all([import("./buzon.js"), myStudentIds(uid)]).then(([m, mine]) => {
+    m.watchTeacherInbox(raw => {
+      // Solo las conversaciones con alumnos de tus clases
+      const all = mine ? Object.fromEntries(Object.entries(raw).filter(([sid]) => mine.has(sid))) : raw;
+      stu = Object.values(all).reduce((a, x) => a + (Number(x?.unreadT) || 0), 0);
+      paint();
+      document.dispatchEvent(new CustomEvent("kc-inbox", { detail: all }));
+    });
+    // Mensajes de otros maestros
+    m.watchStaffInbox(uid, all => {
+      staff = Object.values(all).reduce((a, x) => a + (Number(x?.unread) || 0), 0);
+      paint();
+      document.dispatchEvent(new CustomEvent("kc-staff", { detail: all }));
+    });
+  }).catch(e => console.warn(e)));
 
   // Personaje al día (si se usa en el círculo)
   if (!(profile.photoMode !== "avatar" && profile.photo)) {

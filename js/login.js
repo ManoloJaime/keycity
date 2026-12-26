@@ -1,4 +1,4 @@
-import { auth, toEmail, getProfile, applySiteName, waitForUser } from "./firebase.js?v=1a1905a9";
+import { auth, toEmail, getProfile, applySiteName, waitForUser } from "./firebase.js?v=c19f1cc2";
 import { signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 applySiteName();

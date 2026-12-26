@@ -331,3 +331,10 @@ body.cc-drag-on, body.cc-drag-on * { cursor: grabbing !important; }
 .sc-table tr.off td { opacity: .55; }
 .sc-st { display: inline-flex; align-items: center; gap: .5em; }
 @media (max-width: 760px) { .sc-row { padding-left: .3em; } }
+
+.teacher-card { position: relative; }
+.tc-more { position: absolute; top: .8em; right: .8em; font-size: 1.2rem; }
+.tc-head { padding-right: 2.4em; }
+.tc-off { margin: 0; font-size: .85rem; font-weight: 700; color: #a3341c; }
+.teacher-card [data-tmsg] { position: relative; }
+.teacher-card [data-tmsg] .dot-badge { position: absolute; top: -6px; right: -6px; }

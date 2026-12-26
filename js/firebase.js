@@ -10,10 +10,12 @@ export { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER, ADMIN_UIDS };
 
 // Tipo de perfil: Administrador, Maestro o Alumno
 export function roleOf(profile, uid) {
-  if (ADMIN_UIDS.includes(uid || profile?.id)) return { key: "admin", label: "Administrador", icon: "🛡️" };
+  if (ADMIN_UIDS.includes(uid || profile?.id) || profile?.admin === true) return { key: "admin", label: "Administrador", icon: "🛡️" };
   if (profile?.role === "teacher") return { key: "teacher", label: "Maestro", icon: "🎓" };
   return { key: "student", label: "Alumno", icon: "🎒" };
 }
+// Administrador principal (fijo en firebase-config.js; no se le puede quitar el rol)
+export const isMainAdmin = uid => uid === ADMIN_UIDS[0];
 // Administradores (ven todo) y dueño de cada clase (las clases viejas, sin maestro, son del administrador)
 export const isAdmin = uid => ADMIN_UIDS.includes(uid);
 export const ownerOf = g => g?.teacherId || ADMIN_UIDS[0];
@@ -54,6 +56,8 @@ export async function requireRole(role) {
     location.replace("index.html?e=inactiva");
     return halt();
   }
+  // Maestro con rol de administrador (lo da el administrador desde Maestros)
+  if (profile.role === "teacher" && profile.admin === true && !ADMIN_UIDS.includes(user.uid)) ADMIN_UIDS.push(user.uid);
   if (![].concat(role).includes(profile.role)) {
     location.replace(profile.role === "teacher" ? "admin.html" : "app.html");
     return halt();

@@ -1,6 +1,6 @@
-import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, ownerOf, ADMIN_UIDS } from "./firebase.js?v=1a1905a9";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=c882e709";
-import { openThread, rtdb, fmtTime } from "./buzon.js?v=85b0d947";
+import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, isMainAdmin, ownerOf, ADMIN_UIDS } from "./firebase.js?v=c19f1cc2";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=545fafd5";
+import { openThread, openStaffThread, rtdb, fmtTime } from "./buzon.js?v=d2514cc5";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet, set as dbSet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { gradeAttempt } from "./grading.js?v=c8c985a1";
@@ -30,6 +30,7 @@ let groups = [], students = [], materials = [], books = [], exams = [];
 // Toda la escuela (para el administrador) y los maestros
 const ADMIN = isAdmin(me.uid);
 let allGroups = [], allStudents = [], teachers = [];
+const isAdminT = t => isAdmin(t.id) || t.admin === true;
 const teacherName = uid => { const t = teachers.find(x => x.id === uid); return t ? (t.displayName || t.email || "Maestro") : (uid === me.uid ? (myProfile.displayName || "Tú") : "—"); };
 const bookData = {}; // bookId → { units, items }
 const groupName = id => allGroups.find(g => g.id === id)?.name ?? "Sin grupo";
@@ -50,7 +51,7 @@ function route() {
   $("top-sub").textContent = `Ayuntamiento · ${SUB[view]}`;
   if (view === "clase") renderClass(arg);
   if (view === "perfil") renderProfile();
-  if (view === "mensajes") renderThreads();
+  if (view === "mensajes") { renderThreads(); renderStaff(); }
   if (view === "horario") renderCalendar();
   if (view === "maestros") renderTeachers();
   if (view === "escuela") renderSchool();
@@ -69,11 +70,12 @@ async function loadAll() {
     getDocs(collection(db, "materials")),
     getDocs(collection(db, "books")),
     getDocs(collection(db, "exams")),
-    ADMIN ? getDocs(query(collection(db, "users"), where("role", "==", "teacher"))) : null
+    getDocs(query(collection(db, "users"), where("role", "==", "teacher")))
   ]);
   allGroups = g.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.name, b.name));
   allStudents = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.displayName, b.displayName));
-  teachers = t ? t.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (isAdmin(b.id) - isAdmin(a.id)) || sortEs(a.displayName, b.displayName)) : [];
+  teachers = t.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (isMainAdmin(b.id) - isMainAdmin(a.id)) || (isAdminT(b) - isAdminT(a)) || sortEs(a.displayName, b.displayName));
   // Mis clases y mis alumnos (los alumnos sin clase los ve el administrador)
   groups = allGroups.filter(x => ownerOf(x) === me.uid);
   const mine = new Set(groups.map(x => x.id));
@@ -424,7 +426,7 @@ function openClassSettings(g = current) {
   $("cs-book").value = g?.bookId || "";
   $("cs-teacher-wrap").hidden = !ADMIN;
   if (ADMIN) {
-    $("cs-teacher").innerHTML = teachers.filter(t => t.active !== false || t.id === ownerOf(g || {})).map(t => `<option value="${t.id}">${esc(t.displayName || t.email)}${isAdmin(t.id) ? " (administrador)" : ""}</option>`).join("");
+    $("cs-teacher").innerHTML = teachers.filter(t => t.active !== false || t.id === ownerOf(g || {})).map(t => `<option value="${t.id}">${esc(t.displayName || t.email)}${isAdminT(t) ? " (administrador)" : ""}</option>`).join("");
     $("cs-teacher").value = g ? ownerOf(g) : me.uid;
   }
   look = { color: g?.color || "", banner: g?.banner || "", bannerY: Number(g?.bannerY ?? 50) };
@@ -1190,34 +1192,115 @@ function renderTeachers() {
   $("t-sub").textContent = `${plural(teachers.length, "maestro", "maestros")} · ${plural(allGroups.length, "clase", "clases")} · ${plural(allStudents.filter(s => s.active).length, "alumno activo", "alumnos activos")}`;
   $("teacher-grid").innerHTML = teachers.map(t => {
     const cls = classesOf(t.id), n = studentsOfTeacher(t.id).length, off = t.active === false;
+    const canManage = !isMainAdmin(t.id) && t.id !== me.uid;
     return `<div class="teacher-card ${off ? "off" : ""}">
+      ${canManage ? `<button type="button" class="icon-round sm tc-more" data-tmenu="${t.id}" aria-label="Opciones de ${esc(t.displayName || t.email)}" title="Opciones">⋯</button>` : ""}
       <div class="tc-head">${avatarCircle(t, t.id, 54)}
         <div class="grow"><strong>${esc(t.displayName || "Sin nombre")}</strong>${roleBadge(t, t.id)}<div class="muted small">${esc(t.email || "")}</div></div></div>
       <div class="tc-stats"><span>🏫 <b>${cls.length}</b> ${cls.length === 1 ? "clase" : "clases"}</span><span>👥 <b>${n}</b> ${n === 1 ? "alumno" : "alumnos"}</span></div>
       <div class="tc-classes">${cls.map(g => `<a class="tc-chip" href="#clase/${g.id}" style="--bc:${esc(colorOf(g))}">${esc(g.name)}</a>`).join("") || `<span class="muted small">Sin clases todavía. Asígnale una desde ⚙️ Ajustes de la clase.</span>`}</div>
       <div class="cc-actions">
         <button type="button" class="btn btn-sm" data-tsched="${t.id}">🗓️ Horario</button>
-        ${isAdmin(t.id) ? "" : `<button type="button" class="btn btn-sm ${off ? "btn-primary" : "btn-ghost"}" data-tactive="${t.id}">${off ? "Activar" : "Desactivar"}</button>`}
+        ${t.id === me.uid ? "" : `<button type="button" class="btn btn-sm" data-tmsg="${t.id}">💬 Mensaje${staffBadge(t.id)}</button>`}
       </div>
-      ${off ? `<p class="muted small">Cuenta desactivada: no puede entrar.</p>` : ""}
+      ${off ? `<p class="tc-off">⏸️ Cuenta suspendida: no puede entrar.</p>` : ""}
     </div>`;
   }).join("") || `<p class="muted">No hay maestros todavía.</p>`;
 }
-$("teacher-grid").addEventListener("click", async e => {
+$("teacher-grid").addEventListener("click", e => {
   const sc = e.target.closest("[data-tsched]");
   if (sc) { calWho = sc.dataset.tsched === me.uid ? "me" : sc.dataset.tsched; location.hash = "horario"; return; }
-  const ac = e.target.closest("[data-tactive]");
-  if (!ac) return;
-  const t = teachers.find(x => x.id === ac.dataset.tactive);
-  const on = t.active === false;
-  if (!on && !confirm(`¿Desactivar a ${t.displayName || t.email}? Ya no podrá entrar; sus clases y alumnos se quedan igual.`)) return;
-  ac.disabled = true;
-  try {
-    await updateDoc(doc(db, "users", t.id), { active: on });
-    try { await dbSet(dbRef(rtdb, `teachers/${t.id}`), on ? true : null); } catch (err) { console.warn(err); }
-    t.active = on; renderTeachers();
-  } catch (err) { console.error(err); alert("No se pudo cambiar (" + (err.code || err.message) + "). ¿Ya publicaste las reglas nuevas?"); ac.disabled = false; }
+  const ms = e.target.closest("[data-tmsg]");
+  if (ms) return openStaff(ms.dataset.tmsg);
+  const mn = e.target.closest("[data-tmenu]");
+  if (mn) { e.stopPropagation(); return openTeacherMenu(mn); }
 });
+
+// Menú ⋯ de cada maestro: administrador, suspender y borrar
+const tMenu = document.createElement("div");
+tMenu.className = "pop-menu"; tMenu.role = "menu"; tMenu.hidden = true;
+document.body.append(tMenu);
+let tMenuFor = null;
+const closeTMenu = () => { tMenu.hidden = true; tMenuFor = null; };
+document.addEventListener("click", e => { if (!tMenu.hidden && !e.target.closest(".pop-menu")) closeTMenu(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeTMenu(); });
+function openTeacherMenu(btn) {
+  if (tMenuFor === btn.dataset.tmenu) return closeTMenu();
+  const t = teachers.find(x => x.id === btn.dataset.tmenu);
+  if (!t) return;
+  tMenuFor = t.id;
+  const off = t.active === false;
+  tMenu.innerHTML = `
+    <button role="menuitem" data-tact="admin">${t.admin === true ? "🎓 Quitar rol de administrador" : "🛡️ Hacer administrador"}</button>
+    <button role="menuitem" data-tact="suspend" class="${off ? "" : "danger"}">${off ? "▶️ Reactivar cuenta" : "⏸️ Suspender cuenta"}</button>
+    <button role="menuitem" data-tact="delete" class="danger">🗑️ Borrar cuenta</button>`;
+  tMenu.hidden = false;
+  const r = btn.getBoundingClientRect(), w = tMenu.offsetWidth;
+  tMenu.style.top = `${r.bottom + window.scrollY + 6}px`;
+  tMenu.style.left = `${Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + window.scrollX}px`;
+  tMenu.querySelector("button").focus();
+}
+tMenu.addEventListener("click", async e => {
+  const act = e.target.closest("[data-tact]")?.dataset.tact;
+  const t = teachers.find(x => x.id === tMenuFor);
+  closeTMenu();
+  if (!act || !t || isMainAdmin(t.id) || t.id === me.uid) return;
+  const who = t.displayName || t.email;
+  try {
+    if (act === "admin") {
+      const on = t.admin !== true;
+      if (!confirm(on ? `¿Hacer administrador a ${who}? Podrá ver a todos los maestros y alumnos, crear y suspender maestros y dar este mismo rol.` : `¿Quitarle el rol de administrador a ${who}? Seguirá siendo maestro.`)) return;
+      await updateDoc(doc(db, "users", t.id), { admin: on ? true : deleteField() });
+      t.admin = on || undefined;
+    }
+    if (act === "suspend") {
+      const on = t.active === false;
+      if (!on && !confirm(`¿Suspender la cuenta de ${who}? No podrá entrar hasta que la reactives. Sus clases y alumnos se quedan igual.`)) return;
+      await updateDoc(doc(db, "users", t.id), { active: on });
+      try { await dbSet(dbRef(rtdb, `teachers/${t.id}`), on ? true : null); } catch (err) { console.warn(err); }
+      t.active = on;
+    }
+    if (act === "delete") {
+      const cls = classesOf(t.id);
+      if (cls.length) { alert(`${who} todavía tiene ${plural(cls.length, "clase", "clases")} (${cls.map(g => g.name).join(", ")}).\n\nPrimero pásalas a otro maestro desde ⚙️ Ajustes de cada clase.`); return; }
+      if (!confirm(`¿Borrar la cuenta de ${who}?\n\nYa no podrá entrar y desaparecerá de la lista. Esto no se puede deshacer.`)) return;
+      await deleteDoc(doc(db, "users", t.id));
+      try { await dbSet(dbRef(rtdb, `teachers/${t.id}`), null); } catch (err) { console.warn(err); }
+      teachers = teachers.filter(x => x.id !== t.id);
+      alert(`Cuenta de ${who} borrada de Key City.\n\nSu correo (${t.email || "—"}) sigue registrado en Firebase: si quieres volver a usarlo, bórralo en la consola de Firebase → Authentication.`);
+    }
+    renderTeachers();
+  } catch (err) { console.error(err); alert("No se pudo hacer el cambio (" + (err.code || err.message) + "). ¿Ya publicaste las reglas nuevas de Firestore?"); }
+});
+
+// ---------- Mensajes entre maestros ----------
+let staffMeta = {};
+document.addEventListener("kc-staff", e => {
+  staffMeta = e.detail || {};
+  document.querySelectorAll("[data-sunread]").forEach(el => {
+    const n = Number(staffMeta[el.dataset.sunread]?.unread) || 0;
+    el.hidden = !n; el.textContent = n;
+  });
+  if (!$("view-mensajes").hidden) renderStaff();
+});
+const staffBadge = uid => { const n = Number(staffMeta[uid]?.unread) || 0; return `<span class="dot-badge" data-sunread="${uid}" ${n ? "" : "hidden"}>${n}</span>`; };
+function openStaff(uid) {
+  const t = teachers.find(x => x.id === uid);
+  if (t) openStaffThread({ me: me.uid, other: uid, title: t.displayName || t.email, subtitle: isAdminT(t) ? "Administrador" : "Maestro" });
+}
+function renderStaff() {
+  const others = teachers.filter(t => t.id !== me.uid && t.active !== false)
+    .sort((a, b) => (Number(staffMeta[b.id]?.unread) || 0) - (Number(staffMeta[a.id]?.unread) || 0) || (staffMeta[b.id]?.lastAt || 0) - (staffMeta[a.id]?.lastAt || 0) || sortEs(a.displayName, b.displayName));
+  $("staff-card").hidden = !others.length;
+  $("staff-list").innerHTML = others.map(t => {
+    const m = staffMeta[t.id] || {};
+    return `<div class="mini-row st-row">${avatarCircle(t, t.id, 38)}
+      <div class="grow"><strong>${esc(t.displayName || t.email)}</strong> ${roleBadge(t, t.id)}
+        <div class="meta">${m.lastAt ? `${m.lastFrom === me.uid ? "Tú: " : ""}${esc(m.lastText || "")} · ${fmtTime(m.lastAt)}` : "Sin mensajes"}</div></div>
+      <button type="button" class="icon-round sm" data-tmsg="${t.id}" aria-label="Abrir conversación con ${esc(t.displayName || t.email)}">💬${staffBadge(t.id)}</button></div>`;
+  }).join("");
+}
+$("staff-list").addEventListener("click", e => { const b = e.target.closest("[data-tmsg]"); if (b) openStaff(b.dataset.tmsg); });
 
 // Agregar maestro: crea su cuenta (con la segunda instancia, sin cerrar tu sesión) y su perfil
 const teacherPw = () => { const c = "abcdefghjkmnpqrstuvwxyz23456789"; return [...crypto.getRandomValues(new Uint8Array(10))].map(x => c[x % c.length]).join(""); };
