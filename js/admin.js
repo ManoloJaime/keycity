@@ -29,6 +29,7 @@ const $ = id => document.getElementById(id);
 let groups = [], students = [], materials = [], books = [], exams = [];
 // Toda la escuela (para el administrador) y los maestros
 const ADMIN = isAdmin(me.uid);
+let showPw = false;
 let allGroups = [], allStudents = [], teachers = [];
 const isAdminT = t => isAdmin(t.id) || t.admin === true;
 const teacherName = uid => { const t = teachers.find(x => x.id === uid); return t ? (t.displayName || t.email || "Maestro") : (uid === me.uid ? (myProfile.displayName || "Tú") : "—"); };
@@ -370,12 +371,21 @@ function renderClass(id) {
   const drawStudents = () => {
     $("c-students").innerHTML = list.length ? `<div class="mini-list">${list.sort((a, b) => (b.active - a.active) || sortEs(a.displayName, b.displayName)).map(s => `
       <div class="mini-row st-row ${s.active ? "" : "off"}">${studentCircle(s)}
-        <div class="grow"><strong>${esc(s.displayName)}</strong><div class="meta mono">${esc(s.username)}${s.active ? "" : " · desactivada"}</div></div>
+        <div class="grow"><strong>${esc(s.displayName)}</strong><div class="meta mono">${esc(s.username)}${s.active ? "" : " · desactivada"}${showPw ? ` · 🔑 <span data-notranslate>${pwCache.get(s.id) ? esc(pwCache.get(s.id)) : "<em>sin guardar</em>"}</span>` : ""}</div></div>
         <button type="button" class="icon-round sm" data-msg="${s.id}" title="Mensaje privado" aria-label="Mensaje privado a ${esc(s.displayName)}">💬${unreadBadge(s.id)}</button>
         <button type="button" class="icon-round sm" data-menu="${s.id}" title="Opciones" aria-label="Opciones de ${esc(s.displayName)}" aria-haspopup="menu">⋯</button>
       </div>`).join("")}</div>` : `<p class="muted">Esta clase aún no tiene alumnos.</p>`;
   };
   drawStudents();
+  const pwBtn = $("c-show-pw");
+  pwBtn.hidden = !ADMIN || !list.length;
+  pwBtn.textContent = showPw ? "🙈 Ocultar" : "👁️ Contraseñas";
+  pwBtn.onclick = async () => {
+    showPw = !showPw;
+    pwBtn.textContent = showPw ? "🙈 Ocultar" : "👁️ Contraseñas";
+    if (showPw) { pwBtn.disabled = true; await Promise.all(list.map(s => readPassword(s.id))); pwBtn.disabled = false; }
+    if (current?.id === id) drawStudents();
+  };
   loadAvatars().then(() => { if (current?.id === id) drawStudents(); });
 
   renderClassExams(g, act);
@@ -668,6 +678,7 @@ document.addEventListener("click", e => {
     menuFor = s.id;
     menu.innerHTML = `
       <button role="menuitem" data-act="grades">📊 Ver sus calificaciones</button>
+${ADMIN ? `<button role="menuitem" data-act="seepw">👁️ Ver contraseña</button>` : ""}
       <button role="menuitem" data-act="password">🔑 Nueva contraseña</button>
       <button role="menuitem" data-act="move">🔀 Mover a otra clase</button>
       <button role="menuitem" data-act="toggle" class="${s.active ? "danger" : ""}">${s.active ? "⛔ Desactivar cuenta" : "✅ Activar cuenta"}</button>`;
@@ -689,6 +700,11 @@ menu.addEventListener("click", async e => {
   if (!act || !s) return;
   if (act === "grades") return showGrades(s);
   if (act === "password") return resetPassword(s, $("c-students"));
+  if (act === "seepw") {
+    const pw = await readPassword(s.id);
+    if (pw) return showNewPassword(s, pw, $("c-students"), "🔑 Contraseña de");
+    return alert(`La contraseña de ${s.displayName} no está guardada (su cuenta se creó antes de esta función). Usa 🔑 Nueva contraseña para darle una que sí quede guardada.`);
+  }
   if (act === "move") {
     $("mv-title").textContent = `Mover a ${s.displayName}`;
     $("mv-group").innerHTML = (ADMIN ? allGroups : groups).map(g => `<option value="${g.id}" ${g.id === s.groupId ? "selected" : ""}>${esc(g.name)}${ADMIN && ownerOf(g) !== me.uid ? " · " + esc(teacherName(ownerOf(g))) : ""}</option>`).join("");
@@ -1001,7 +1017,7 @@ function renderPreview(done) {
   $("preview").innerHTML = `
     <table><thead><tr><th>Nombre</th><th>Usuario</th><th>Contraseña</th><th></th></tr></thead><tbody>${rows}</tbody></table>
     ${done
-      ? `<div class="notice"><strong>Guarda o imprime esta lista ahora.</strong> Las contraseñas no se guardan en ningún lado.</div>
+      ? `<div class="notice"><strong>Imprime o descarga la lista.</strong> Los administradores también pueden consultar cada contraseña después en la clase (👁️ Contraseñas).</div>
          <div class="actions"><button id="print-btn" class="btn btn-primary">🖨️ Imprimir tarjetas</button>
          <button id="csv-btn" class="btn">Descargar CSV</button></div>`
       : `<div class="actions"><button id="create-btn" class="btn btn-primary">Crear ${pending.length} cuenta${pending.length === 1 ? "" : "s"} en ${esc(groupName(pending[0].groupId))}</button></div>`}`;
@@ -1031,6 +1047,7 @@ async function createAccounts(btn) {
         username: r.username, displayName: r.displayName, role: "student",
         groupId: r.groupId, active: true, createdAt: serverTimestamp()
       });
+      await savePassword(cred.user.uid, r, r.password);
       r.status = "ok";
     } catch (ex) {
       console.error(ex);
@@ -1099,6 +1116,7 @@ async function resetPassword(s, where, btn) {
     });
     const out = await res.json();
     if (!out.ok) throw new Error(out.error || "Error en Apps Script");
+    await savePassword(s.id, s, pw);
     showNewPassword(s, pw, where);
   } catch (err) {
     console.error(err);
@@ -1108,10 +1126,27 @@ async function resetPassword(s, where, btn) {
   }
 }
 
-function showNewPassword(s, pw, where = $("student-list")) {
+// Copia de la contraseña que solo los administradores pueden leer (studentPasswords/{uid})
+async function savePassword(uid, s, pw) {
+  try {
+    await setDoc(doc(db, "studentPasswords", uid), { password: pw, username: s.username, displayName: s.displayName, groupId: s.groupId || null, by: me.uid, at: serverTimestamp() });
+  } catch (err) { console.warn("No se guardó la copia de la contraseña", err); }
+}
+const pwCache = new Map();
+async function readPassword(uid) {
+  if (!pwCache.has(uid)) {
+    try { pwCache.set(uid, (await getDoc(doc(db, "studentPasswords", uid))).data()?.password || null); }
+    catch (err) { console.warn(err); return null; }
+  }
+  return pwCache.get(uid);
+}
+
+function showNewPassword(s, pw, where = $("student-list"), label = "✅ Nueva contraseña de") {
+  pwCache.set(s.id, pw);
+  where.parentElement.querySelectorAll(".pw-notice").forEach(n => n.remove());
   const box = document.createElement("div");
-  box.className = "notice";
-  box.innerHTML = `✅ Nueva contraseña de <strong>${esc(s.displayName)}</strong>: usuario <span class="mono">${esc(s.username)}</span> · contraseña <span class="mono"><strong>${esc(pw)}</strong></span>
+  box.className = "notice pw-notice";
+  box.innerHTML = `${label} <strong>${esc(s.displayName)}</strong>: usuario <span class="mono">${esc(s.username)}</span> · contraseña <span class="mono"><strong>${esc(pw)}</strong></span>
     <div class="actions"><button class="btn btn-sm btn-primary">🖨️ Imprimir tarjeta</button></div>`;
   box.querySelector("button").onclick = () => {
     $("print-area").innerHTML = `<div class="cred"><b>${esc(SITE_NAME)}</b>${esc(s.displayName)} · ${esc(groupName(s.groupId))}<br>
