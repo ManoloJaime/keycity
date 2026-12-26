@@ -54,7 +54,7 @@ async function finish(pct, detail) {
     <div class="g-ring" style="--p:${pct}"><b>${pct}%</b></div>
     <h2>${msg}</h2><p class="muted">${esc(detail)}</p>
     <p class="muted small" id="g-saved"></p>
-    <div class="g-row"><button class="btn btn-primary" id="g-again">🔁 Jugar otra vez</button><a class="btn" href="${$("g-back").href}">Salir</a></div></div>`;
+    <div class="g-row"><button class="btn btn-primary" id="g-again">🔁 Jugar otra vez</button><a class="btn" href="${$("g-back").href}">Volver</a></div></div>`;
   $("g-again").onclick = start;
   if (isT || preview) return;
   try {

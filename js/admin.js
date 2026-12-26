@@ -208,7 +208,7 @@ function renderClasses() {
     const b = bookOf(g), p = progressOf(g), n = studentsOf(g.id).length;
     return `<div class="class-card" role="link" tabindex="0" data-open="${g.id}" style="--bc:${esc(colorOf(g))}"
         aria-description="Arrastra para acomodar, o usa Ctrl + flechas">
-      <div class="cc-top ${g.banner ? "has-banner" : ""}" style="${bannerStyle(g)}"><span class="cc-grip" title="Arrastra para acomodar" aria-hidden="true">⠿</span><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}</div>
+      <div class="cc-top ${g.banner ? "has-banner" : ""}" style="${bannerStyle(g)}"><span class="cc-grip" title="Arrastra para acomodar" aria-hidden="true">⠿</span><h2>${esc(g.name)}</h2><div class="cc-book">${b ? "📖 " + esc(b.title) : "Sin libro asignado"}${g.lang === "en" ? ` <span class="lang-pill" title="Los alumnos ven la plataforma en inglés">🇺🇸 EN</span>` : ""}</div>
         ${g.schedule?.days?.length ? `<div class="cc-sched">🗓️ ${esc(schedText(g.schedule))}<b>${esc(nextText(g.schedule))}</b>${nextText(g.schedule) === "Terminó" ? `<button type="button" class="renew-pill" data-renew="${g.id}">🔄 Renovar</button>` : ""}</div>` : ""}</div>
       <div class="cc-body">
         <div class="cc-stats"><span>👥 <b>${n}</b> ${n === 1 ? "alumno" : "alumnos"}</span>${p ? `<span>📈 <b>${p.pct}%</b> del libro</span>` : ""}</div>
@@ -425,6 +425,7 @@ function openClassSettings(g = current) {
   $("cs-book").innerHTML = `<option value="">— Sin libro por ahora —</option>` +
     [...books].sort((a, b) => sortEs(a.title, b.title)).map(b => `<option value="${b.id}">${esc(b.title)}</option>`).join("");
   $("cs-book").value = g?.bookId || "";
+  $("cs-lang").value = g?.lang === "en" ? "en" : "es";
   $("cs-teacher-wrap").hidden = !ADMIN;
   if (ADMIN) {
     $("cs-teacher").innerHTML = teachers.filter(t => t.active !== false || t.id === ownerOf(g || {})).map(t => `<option value="${t.id}">${esc(t.displayName || t.email)}${isAdminT(t) ? " (administrador)" : ""}</option>`).join("");
@@ -562,6 +563,7 @@ $("class-form").addEventListener("submit", async e => {
       }
       const teacherId = ADMIN ? ($("cs-teacher").value || me.uid) : me.uid;
       const data = { name, teacherId, order: teacherId === me.uid ? list.length : 1e6, createdAt: serverTimestamp() };
+      if ($("cs-lang").value === "en") data.lang = "en";
       if (bookId) data.bookId = bookId;
       if (days.length) data.schedule = schedule;
       if (look.color) data.color = look.color;
@@ -575,7 +577,7 @@ $("class-form").addEventListener("submit", async e => {
     const teacherId = ADMIN ? ($("cs-teacher").value || ownerOf(editing)) : ownerOf(editing);
     if (teacherId !== ownerOf(editing) && !confirm(`¿Pasar ${editing.name} a ${teacherName(teacherId)}? Sus alumnos se van con la clase.`)) return;
     await updateDoc(doc(db, "groups", editing.id), {
-      name, teacherId, schedule: days.length ? schedule : deleteField(), bookId: bookId || deleteField(),
+      name, teacherId, lang: $("cs-lang").value === "en" ? "en" : deleteField(), schedule: days.length ? schedule : deleteField(), bookId: bookId || deleteField(),
       color: look.color || deleteField(), banner: look.banner || deleteField(), bannerY: look.banner ? look.bannerY : deleteField()
     });
     $("class-dlg").close();

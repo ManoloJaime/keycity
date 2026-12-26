@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=202370c0">
-  <link rel="stylesheet" href="css/profe.css?v=78a22eae">
+  <link rel="stylesheet" href="css/profe.css?v=cb17dadd">
 </head>
 <body>
   <header class="topbar">
@@ -216,6 +216,9 @@
       <label>Nombre <input id="cs-name" maxlength="40" required placeholder="Ej. 2°B"></label>
       <label>Libro <select id="cs-book"></select></label>
       <label id="cs-teacher-wrap" hidden>Maestro <select id="cs-teacher"></select></label>
+      <label>Idioma de la plataforma para los alumnos
+        <select id="cs-lang"><option value="es">🇲🇽 Español</option><option value="en">🇺🇸 English</option></select></label>
+      <p class="muted small cs-lang-note">Solo cambia la interfaz (botones, avisos, menús). Los materiales, exámenes y juegos se ven como los escribiste.</p>
       <fieldset><legend>Apariencia</legend>
         <div id="cs-preview" class="cs-preview"><strong id="cs-preview-name"></strong></div>
         <p class="sub-label">Color</p>
@@ -327,6 +330,6 @@
   </dialog>
 
   <div id="print-area"></div>
-  <script type="module" src="js/admin.js?v=35d4d027"></script>
+  <script type="module" src="js/admin.js?v=40ed67cb"></script>
 </body>
 </html>

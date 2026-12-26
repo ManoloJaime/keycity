@@ -87,7 +87,7 @@ try {
 }
 
 if (exam) {
-  document.title = document.title.replace("Examen", exam.title);
+  document.title = `Key City · ${exam.title}`;
   head.innerHTML = `<div class="exam-head">
     <span class="badge ${exam.mode === "exam" ? "open" : "practice"}">${exam.mode === "exam" ? "📝 Examen" : "🎯 Práctica"} · ${esc(exam.unit)}</span>
     <h1>${esc(exam.title)}</h1>

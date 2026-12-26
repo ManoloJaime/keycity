@@ -46,7 +46,7 @@ if (!profile.groupId) {
     if (bs?.exists()) {
       const b = bs.data();
       $("book-banner").innerHTML = `<div class="book-banner"><span class="book-mini" style="--bc:${esc(b.color || "#16794a")}"></span>
-        <div><p class="muted small" style="margin:0">Tu libro</p><h2>${esc(b.title)}</h2>${b.level ? `<p class="muted small" style="margin:0">${esc(b.level)}</p>` : ""}</div></div>`;
+        <div><p class="muted small" style="margin:0">Tu libro</p><h2>${esc(b.title)}</h2>${b.level ? `<p class="muted small" style="margin:0" data-notranslate>${esc(b.level)}</p>` : ""}</div></div>`;
       units = us.docs.map(d => ({ id: d.id, topics: [], ...d.data() })).sort((a, b) => a.order - b.order);
       items = is.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.order - b.order);
     }

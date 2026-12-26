@@ -431,3 +431,4 @@ button.mt-tag:hover { background: #e7e0d2; }
 .mt-priv.pub { color: #1368ce; }
 .mt-pubbtn { border: 0; border-radius: 99px; padding: .15em .7em; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; background: #f1ece2; color: #23263a; }
 .mt-pubbtn:hover { background: #e7e0d2; }
+.lang-pill { display: inline-block; margin-left: .35em; padding: 0 .45em; border-radius: 99px; background: rgba(255,255,255,.25); font-size: .78em; font-weight: 800; }
