@@ -1,7 +1,7 @@
 // Aviso de clase en vivo en las páginas del alumno: si su profe inicia una videollamada
 // para su grupo o para él, aparece un aviso rojo arriba y un punto en "📹 En vivo" del menú.
-import { waitForUser, getProfile, roleBadge } from "./firebase.js?v=c19f1cc2";
-import { watchMyCalls } from "./llamada.js?v=e8f5bbb8";
+import { waitForUser, getProfile, roleBadge } from "./firebase.js?v=f03801f4";
+import { watchMyCalls } from "./llamada.js?v=14b4b92d";
 
 const user = await waitForUser();
 const profile = user ? await getProfile(user.uid).catch(() => null) : null;
@@ -34,7 +34,7 @@ if (profile?.role === "student" && profile.active === true) {
 // Juego en vivo de su clase: aviso morado para entrar
 if (profile?.role === "student" && profile.active === true && profile.groupId && !location.pathname.endsWith("vivo.html")) {
   const { getDatabase, ref, onValue } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
-  const { app } = await import("./firebase.js?v=c19f1cc2");
+  const { app } = await import("./firebase.js?v=f03801f4");
   const gb = document.createElement("a");
   gb.className = "game-banner";
   gb.href = "vivo.html";
@@ -49,11 +49,11 @@ if (profile?.role === "student" && profile.active === true && profile.groupId &&
 
 // Buzón privado con el profe: botón 📬 arriba (con cuántos mensajes nuevos hay) y un aviso amarillo
 if (profile?.role === "student" && profile.active === true) {
-  const { openThread, watchStudentInbox, startPresence } = await import("./buzon.js?v=a659fb61");
+  const { openThread, watchStudentInbox, startPresence } = await import("./buzon.js?v=6e9551fc");
   startPresence(user.uid);
   // El profe de tu clase (para mostrar si está en línea)
   let teacherUid = "";
-  import("./firebase.js?v=c19f1cc2").then(async ({ db, ownerOf }) => {
+  import("./firebase.js?v=f03801f4").then(async ({ db, ownerOf }) => {
     const { doc, getDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js");
     const g = profile.groupId && await getDoc(doc(db, "groups", profile.groupId));
     if (g?.exists()) teacherUid = ownerOf(g.data());

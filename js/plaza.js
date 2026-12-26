@@ -1,10 +1,10 @@
-import { app, db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=c19f1cc2";
+import { app, db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=f03801f4";
 import {
   getDatabase, ref, get, set, update, remove, push, onValue, onChildAdded, onChildChanged, onChildRemoved,
   onDisconnect, serverTimestamp, query, limitToLast
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { collection, getDocs, query as fsQuery, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=16dc5eff";
+import { mountTeacherNav } from "./profe-nav.js?v=ea67bb0d";
 import { avatarHtml, swapAvatar, warmAvatar, SPRITES, PALETTE, defaultColor, lookOf, dirFrom } from "./avatar.js?v=336389a9";
 import { watchFocus } from "./foco.js?v=018af87c";
 

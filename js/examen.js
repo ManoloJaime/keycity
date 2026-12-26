@@ -1,4 +1,4 @@
-import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=c19f1cc2";
+import { db, requireRole, applySiteName, esc, embedUrl } from "./firebase.js?v=f03801f4";
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { watchFocus, fmtDuration } from "./foco.js?v=018af87c";
 import { seededShuffle, gradeAttempt, correctText, isAnswered } from "./grading.js?v=c8c985a1";

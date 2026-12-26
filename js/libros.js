@@ -1,10 +1,10 @@
-import { db, requireRole, logout, applySiteName, esc, visibleGroups } from "./firebase.js?v=c19f1cc2";
+import { db, requireRole, logout, applySiteName, esc, visibleGroups, teacherVisible } from "./firebase.js?v=f03801f4";
 import {
   collection, doc, getDocs, addDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp,
   query, where, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { newId } from "./grading.js?v=c8c985a1";
-import { mountTeacherNav } from "./profe-nav.js?v=16dc5eff";
+import { mountTeacherNav } from "./profe-nav.js?v=ea67bb0d";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
@@ -38,11 +38,11 @@ async function loadBase() {
   const [b, g, e] = await Promise.all([
     getDocs(collection(db, "books")),
     getDocs(collection(db, "groups")),
-    getDocs(query(collection(db, "exams"), where("mode", "==", "practice")))
+    teacherVisible("exams", me.uid, [where("mode", "==", "practice")])
   ]);
   books = b.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => sortEs(x.title, y.title));
   groups = visibleGroups(g.docs.map(d => ({ id: d.id, ...d.data() })), me.uid).sort((x, y) => sortEs(x.name, y.name));
-  practices = e.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => sortEs(x.title, y.title));
+  practices = e.map(d => ({ ...d })).sort((x, y) => sortEs(x.title, y.title));
   renderBooks();
   renderPublishSelectors();
 }

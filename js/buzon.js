@@ -2,7 +2,7 @@
 //   inbox/{alumno}/{id}   → { from: "t" | "s", text, at }     (t = profe, s = alumno)
 //   inboxMeta/{alumno}    → { unreadT, unreadS, lastAt, lastText, lastFrom }
 // Solo el alumno y el profe pueden leer o escribir su conversación (reglas de la base).
-import { app, esc } from "./firebase.js?v=c19f1cc2";
+import { app, esc } from "./firebase.js?v=f03801f4";
 import {
   getDatabase, ref, push, set, update, onValue, onChildAdded, onDisconnect, query, limitToLast, serverTimestamp, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";

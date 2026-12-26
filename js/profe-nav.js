@@ -1,6 +1,6 @@
 // Barra lateral del profe: Mi perfil, Mis clases, La Plaza, herramientas y Cerrar sesión.
 // Se pone en todas las páginas del profe. Se puede plegar (solo íconos); en celular se abre con ☰.
-import { app, db, esc, logout, roleBadge, roleOf, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
+import { app, db, esc, logout, roleBadge, roleOf, isAdmin, ownerOf } from "./firebase.js?v=f03801f4";
 import { avatarHtml, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 
 const $ = id => document.getElementById(id);
@@ -126,7 +126,7 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
     for (const b of [$("tnav-unread"), $("fab-unread")]) if (b) { b.hidden = !n; b.textContent = txt; }
     fabUi.render();
   };
-  idle0(() => Promise.all([import("./buzon.js?v=a659fb61"), loadDirectory(uid)]).then(([m, dir]) => {
+  idle0(() => Promise.all([import("./buzon.js?v=6e9551fc"), loadDirectory(uid)]).then(([m, dir]) => {
     data.dir = dir || { ids: null, students: [], teachers: [] };
     paint();
     // Si algo de lo nuevo falla, el resto del buzón sigue funcionando
@@ -230,7 +230,7 @@ function mountMessageFab(uid, getData) {
   list.addEventListener("click", async e => {
     const b = e.target.closest(".mp-row");
     if (!b) return;
-    const d = getData(), m = await import("./buzon.js?v=a659fb61");
+    const d = getData(), m = await import("./buzon.js?v=6e9551fc");
     open(false);
     if (b.dataset.kind === "t") {
       const t = d.dir.teachers.find(x => x.id === b.dataset.id);

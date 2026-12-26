@@ -1,7 +1,7 @@
 // Jugar una plantilla de Key City (práctica): acomodar palabras, verdadero o falso, relacionar,
 // completar, memorama y el cuestionario del juego en vivo en modo práctica.
 // El alumno guarda su puntaje en gameScores/{juego}_{alumno} (mejor, último y veces).
-import { db, requireRole, applySiteName, esc } from "./firebase.js?v=c19f1cc2";
+import { db, requireRole, applySiteName, esc } from "./firebase.js?v=f03801f4";
 import { doc, getDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { templateOf, shuffle, scramble, same, LIVE_COLORS, LIVE_SHAPES } from "./juegos.js?v=988ad3d1";
 

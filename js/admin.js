@@ -1,6 +1,6 @@
-import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, isMainAdmin, ownerOf, ADMIN_UIDS } from "./firebase.js?v=c19f1cc2";
-import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=16dc5eff";
-import { openThread, openStaffThread, rtdb, fmtTime, nameTag } from "./buzon.js?v=a659fb61";
+import { auth, db, firebaseConfig, USER_DOMAIN, SITE_NAME, requireRole, logout, applySiteName, esc, roleBadge, isAdmin, isMainAdmin, ownerOf, ADMIN_UIDS, teacherVisible } from "./firebase.js?v=f03801f4";
+import { mountTeacherNav, refreshTeacherNav, setNavActive, avatarCircle, fetchLook, lookCircle } from "./profe-nav.js?v=ea67bb0d";
+import { openThread, openStaffThread, rtdb, fmtTime, nameTag } from "./buzon.js?v=6e9551fc";
 import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet, set as dbSet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { gradeAttempt } from "./grading.js?v=c8c985a1";
@@ -68,9 +68,9 @@ async function loadAll() {
   const [g, s, m, b, e, t] = await Promise.all([
     getDocs(collection(db, "groups")),
     getDocs(query(collection(db, "users"), where("role", "==", "student"))),
-    getDocs(collection(db, "materials")),
+    teacherVisible("materials", me.uid),
     getDocs(collection(db, "books")),
-    getDocs(collection(db, "exams")),
+    teacherVisible("exams", me.uid),
     getDocs(query(collection(db, "users"), where("role", "==", "teacher")))
   ]);
   allGroups = g.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => sortEs(a.name, b.name));
@@ -81,10 +81,10 @@ async function loadAll() {
   groups = allGroups.filter(x => ownerOf(x) === me.uid);
   const mine = new Set(groups.map(x => x.id));
   students = allStudents.filter(x => mine.has(x.groupId) || (ADMIN && !allGroups.some(y => y.id === x.groupId)));
-  materials = m.docs.map(d => ({ id: d.id, ...d.data() }))
+  materials = m.map(d => ({ groupIds: [], ...d }))
     .sort((a, b) => sortEs(a.unit, b.unit) || (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   books = b.docs.map(d => ({ id: d.id, ...d.data() }));
-  exams = e.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+  exams = e.map(d => ({ groupIds: [], ...d })).sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   // Unidades y contenidos de los libros que usan tus clases (para el avance)
   await Promise.all([...new Set((ADMIN ? allGroups : groups).map(x => x.bookId).filter(Boolean))].map(loadBook));
   renderClasses(); renderGroupControls(); renderStudents(); renderMaterials();

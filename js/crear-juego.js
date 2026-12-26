@@ -3,11 +3,11 @@
 //   crear-juego.html?tpl=orden  → juego nuevo de esa plantilla
 //   crear-juego.html?id=<id>    → editar un juego
 // Se guarda como material (category "juegos", type "kcgame", game = { template, items, time? }).
-import { db, requireRole, logout, applySiteName, esc, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
+import { db, requireRole, logout, applySiteName, esc, isAdmin, ownerOf, teacherVisible } from "./firebase.js?v=f03801f4";
 import {
   collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=16dc5eff";
+import { mountTeacherNav } from "./profe-nav.js?v=ea67bb0d";
 import { TEMPLATES, templateOf, parseItems, checkItems, scramble, LIVE_COLORS, LIVE_SHAPES } from "./juegos.js?v=988ad3d1";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
@@ -27,19 +27,19 @@ const units = {};
 
 // ---------- Carga ----------
 const [b, g, m] = await Promise.all([
-  getDocs(collection(db, "books")), getDocs(collection(db, "groups")), getDocs(collection(db, "materials"))
+  getDocs(collection(db, "books")), getDocs(collection(db, "groups")), teacherVisible("materials", me.uid)
 ]);
 books = b.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => sortEs(x.title, y.title));
 groups = g.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => ownerOf(x) === me.uid).sort((x, y) => sortEs(x.name, y.name));
-allTags = [...new Set(m.docs.flatMap(d => d.data().tags || []))].sort(sortEs);
+allTags = [...new Set(m.flatMap(d => d.tags || []))].sort(sortEs);
 await Promise.all(books.map(async bk => {
   const u = await getDocs(collection(db, "books", bk.id, "units"));
   units[bk.id] = u.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => (x.order ?? 0) - (y.order ?? 0));
 }));
 if (params.get("id")) {
-  const s = m.docs.find(d => d.id === params.get("id"));
-  if (s?.data().game) {
-    editing = { id: s.id, groupIds: [], ...s.data() };
+  const s = m.find(d => d.id === params.get("id"));
+  if (s?.game) {
+    editing = { groupIds: [], ...s };
     if (!ADMIN && (editing.createdBy || ownerOf({})) !== me.uid) { alert("Solo quien creó este juego puede editarlo."); location.href = "materiales.html#juegos"; }
     tpl = editing.game.template;
     items = JSON.parse(JSON.stringify(editing.game.items || []));
@@ -89,6 +89,7 @@ function start() {
   $("cj-groups").innerHTML = groups.map(x => `<label><input type="checkbox" value="${x.id}" ${editing?.groupIds.includes(x.id) ? "checked" : ""}> ${esc(x.name)}</label>`).join("")
     || `<span class="muted small">Aún no tienes clases.</span>`;
   $("cj-delete").hidden = !editing;
+  $("cj-share").checked = editing?.shared === true;
   items = items.map(toEditable);
   if (!items.length) items = [blankItem(), blankItem()].concat(t.min > 2 ? [blankItem()] : []);
   draw();
@@ -286,7 +287,7 @@ $("cj-save").onclick = async () => {
   const unitTitle = withUnit ? (units[bookId] || []).find(u => u.id === unitId)?.title || "" : "";
   const base = {
     title, category: "juegos", type: "kcgame", game: r.game, description: $("cj-desc").value.trim(), tags,
-    groupIds: [...(editing?.groupIds || []).filter(x => !myGroupIds().has(x)), ...picked], updatedAt: serverTimestamp()
+    groupIds: [...(editing?.groupIds || []).filter(x => !myGroupIds().has(x)), ...picked], shared: $("cj-share").checked, updatedAt: serverTimestamp()
   };
   const btn = $("cj-save"); btn.disabled = true; btn.textContent = "Guardando…";
   try {

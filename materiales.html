@@ -14,17 +14,17 @@
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js">
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js">
   <link rel="modulepreload" href="js/firebase-config.js?v=8e6d6860">
-  <link rel="modulepreload" href="js/firebase.js?v=c19f1cc2">
+  <link rel="modulepreload" href="js/firebase.js?v=f03801f4">
   <link rel="modulepreload" href="js/juegos.js?v=988ad3d1">
   <link rel="modulepreload" href="js/avatar.js?v=336389a9">
-  <link rel="modulepreload" href="js/buzon.js?v=a659fb61">
-  <link rel="modulepreload" href="js/profe-nav.js?v=16dc5eff">
+  <link rel="modulepreload" href="js/buzon.js?v=6e9551fc">
+  <link rel="modulepreload" href="js/profe-nav.js?v=ea67bb0d">
   <!-- precarga:fin -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=202370c0">
   <link rel="stylesheet" href="css/escuela.css?v=97d74fb1">
-  <link rel="stylesheet" href="css/profe.css?v=47c696c5">
+  <link rel="stylesheet" href="css/profe.css?v=78a22eae">
 </head>
 <body>
   <header class="topbar">
@@ -34,7 +34,7 @@
 
   <main class="container">
     <div class="home-head">
-      <div><h1>Materiales</h1><p class="muted" id="mt-sub">La biblioteca de la escuela: todos los maestros pueden sumar materiales y asignarlos a sus clases.</p></div>
+      <div><h1>Materiales</h1><p class="muted" id="mt-sub">Tus materiales (🔒 privados hasta que los publiques) y los que otros maestros publicaron para la escuela.</p></div>
       <button type="button" class="icon-round add" id="new-mat" aria-label="Agregar material" title="Agregar material">+</button>
     </div>
 
@@ -48,6 +48,8 @@
         <option value="">Toda la biblioteca</option>
         <option value="mine">Los que yo subí</option>
         <option value="assigned">Asignados a mis clases</option>
+        <option value="private">Mis privados</option>
+        <option value="shared">Publicados por otros maestros</option>
       </select>
       <div id="f-tags" class="mt-tagcloud" aria-label="Etiquetas"></div>
     </div>
@@ -110,6 +112,8 @@
       <datalist id="tag-list"></datalist>
       <div id="md-tag-chips" class="mt-chips"></div>
       <fieldset><legend>Asignar a mis clases (opcional)</legend><div id="md-groups" class="checks"></div></fieldset>
+      <label class="check-line"><input type="checkbox" id="md-share"> 🌐 Publicar para que los demás maestros lo vean y lo usen en sus clases</label>
+      <p class="muted small">Si no lo marcas, queda 🔒 privado: solo tú lo ves. Puedes cambiarlo cuando quieras.</p>
       <p id="md-error" class="error"></p>
       <div class="actions dlg-actions">
         <button type="button" class="btn btn-danger btn-sm" id="md-delete" hidden>Borrar</button>
@@ -140,6 +144,6 @@
     <div id="sc-body"></div>
   </dialog>
 
-  <script type="module" src="js/materiales.js?v=e1085a47"></script>
+  <script type="module" src="js/materiales.js?v=cc5d2bcb"></script>
 </body>
 </html>

@@ -426,3 +426,8 @@ button.mt-tag:hover { background: #e7e0d2; }
 .ok-text { color: #16794a; font-weight: 700; }
 .mt-live { margin: 0 .95em .95em; background: linear-gradient(90deg, #46178f, #864cbf); color: #fff; text-align: center; }
 .mt-live:hover { filter: brightness(1.1); }
+
+.mt-priv { margin: .15em 0 0; font-size: .8rem; font-weight: 700; color: #7a7262; display: flex; align-items: center; gap: .5em; flex-wrap: wrap; }
+.mt-priv.pub { color: #1368ce; }
+.mt-pubbtn { border: 0; border-radius: 99px; padding: .15em .7em; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; background: #f1ece2; color: #23263a; }
+.mt-pubbtn:hover { background: #e7e0d2; }

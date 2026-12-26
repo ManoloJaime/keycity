@@ -3,11 +3,11 @@
 //                          groupIds: [], createdBy, createdByName, createdAt, updatedAt }
 //   materialFiles/{id} → { data }  (el archivo subido, aparte para que la lista cargue rápido)
 // Cualquier maestro puede sumar materiales y asignarlos a SUS clases; solo quien lo subió (o un administrador) lo edita o borra.
-import { db, requireRole, logout, applySiteName, esc, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
+import { db, requireRole, logout, applySiteName, esc, isAdmin, ownerOf, teacherVisible } from "./firebase.js?v=f03801f4";
 import {
   collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=16dc5eff";
+import { mountTeacherNav } from "./profe-nav.js?v=ea67bb0d";
 import { TEMPLATES, templateOf, parseItems, itemsToText, checkItems } from "./juegos.js?v=988ad3d1";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
@@ -43,14 +43,14 @@ let tab = "todos", tags = new Set();
 // ---------- Carga ----------
 async function load() {
   const [m, e, b, g, t] = await Promise.all([
-    getDocs(collection(db, "materials")),
-    getDocs(collection(db, "exams")),
+    teacherVisible("materials", me.uid),
+    teacherVisible("exams", me.uid),
     getDocs(collection(db, "books")),
     getDocs(collection(db, "groups")),
     getDocs(query(collection(db, "users"), where("role", "==", "teacher")))
   ]);
-  mats = m.docs.map(d => ({ id: d.id, groupIds: [], tags: [], ...d.data() }));
-  exams = e.docs.map(d => ({ id: d.id, groupIds: [], ...d.data() }));
+  mats = m.map(d => ({ groupIds: [], tags: [], ...d }));
+  exams = e.map(d => ({ groupIds: [], ...d }));
   books = b.docs.map(d => ({ id: d.id, ...d.data() })).sort((x, y) => sortEs(x.title, y.title));
   groups = g.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => ownerOf(x) === me.uid).sort((x, y) => sortEs(x.name, y.name));
   teachers = t.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -104,6 +104,8 @@ function filtered() {
     if (book && m.bookId !== book) return false;
     if (unit && m.unitId !== unit) return false;
     if (who === "mine" && authorOf(m) !== me.uid) return false;
+    if (who === "shared" && (authorOf(m) === me.uid || m.shared !== true)) return false;
+    if (who === "private" && (authorOf(m) !== me.uid || m.shared === true)) return false;
     if (who === "assigned" && !m.groupIds.some(g => mine.has(g))) return false;
     if (tags.size && ![...tags].every(t => (m.tags || []).map(norm).includes(t))) return false;
     if (q) {
@@ -115,6 +117,13 @@ function filtered() {
 }
 
 // ---------- Pintar ----------
+// Privado (solo quien lo creó) o publicado (lo ven y usan los demás maestros)
+function privacyLine(kind, it, mine) {
+  const pub = it.shared === true;
+  if (!mine) return pub ? `<p class="mt-priv pub">🌐 Publicado</p>` : `<p class="mt-priv">🔒 Privado de quien lo creó (lo ves porque eres administrador)</p>`;
+  return `<p class="mt-priv ${pub ? "pub" : ""}">${pub ? "🌐 Publicado: lo ven los demás maestros" : "🔒 Privado: solo tú lo ves"}
+    <button type="button" class="mt-pubbtn" data-share="${kind}:${it.id}">${pub ? "Hacer privado" : "Publicar"}</button></p>`;
+}
 function tagChips(list, cls = "") { return (list || []).map(t => `<span class="mt-tag ${cls}">#${esc(t)}</span>`).join(""); }
 function card(m) {
   const c = catOf(categoryOf(m)), mine = myGroupIds();
@@ -129,6 +138,7 @@ function card(m) {
       ${where ? `<p class="mt-where">📘 ${esc(where)}</p>` : ""}
       ${m.tags?.length ? `<div class="mt-chips">${tagChips(m.tags)}</div>` : ""}
       <p class="mt-by">Subido por ${esc(authorName(m))}${authorOf(m) === me.uid ? " (tú)" : ""}</p>
+      ${privacyLine("m", m, authorOf(m) === me.uid)}
       <div class="mt-assigned">${assigned.length ? `✅ En ${assigned.map(esc).join(", ")}` : `<span class="muted">No está en tus clases</span>`}</div>
       <div class="mt-actions">
         <button type="button" class="btn btn-sm" data-open="${m.id}">${m.game ? "Probar" : "Ver"}</button>
@@ -152,6 +162,7 @@ function examCard(x) {
       <h3>${esc(x.title)}</h3>
       <p class="mt-where">${x.unit ? `📘 ${esc(x.unit)} · ` : ""}${plural(x.questionCount || x.questions?.length || 0, "pregunta", "preguntas")}</p>
       <p class="mt-by">${own ? "Tuyo" : `De ${esc(examAuthor(x))}`}${x.copiedFrom ? " · copia" : ""}</p>
+      ${privacyLine("e", x, own)}
       ${own
         ? `<div class="mt-assigned">${assigned.length ? `✅ En ${assigned.map(esc).join(", ")}` : `<span class="muted">No está en tus clases</span>`}</div>`
         : `<div class="mt-assigned">${copies.length ? `✅ Ya tienes ${copies.length === 1 ? "una copia" : copies.length + " copias"}` : `<span class="muted">Usa una copia: tendrás tus propios resultados</span>`}</div>`}
@@ -215,10 +226,26 @@ document.querySelector("main").addEventListener("click", e => {
   if (ed) { const em = mats.find(m => m.id === ed.dataset.edit); if (em?.game) { location.href = `crear-juego.html?id=${em.id}`; return; } return openEditor(em); }
   const as = t.closest("[data-assign]"); if (as) return openAssign("m", mats.find(m => m.id === as.dataset.assign));
   const ax = t.closest("[data-assign-exam]"); if (ax) return openAssign("e", exams.find(x => x.id === ax.dataset.assignExam));
+  const sh = t.closest("[data-share]"); if (sh) return toggleShare(...sh.dataset.share.split(":"));
   const sc = t.closest("[data-scores]"); if (sc) return showScores(mats.find(m => m.id === sc.dataset.scores));
   const cx = t.closest("[data-copy-exam]"); if (cx) return openAssign("c", exams.find(x => x.id === cx.dataset.copyExam));
 });
 document.querySelectorAll("dialog [data-close]").forEach(b => (b.onclick = () => b.closest("dialog").close()));
+
+// ---------- Publicar / hacer privado ----------
+async function toggleShare(kind, id) {
+  const it = (kind === "e" ? exams : mats).find(x => x.id === id);
+  if (!it) return;
+  const on = it.shared !== true;
+  const others = (it.groupIds || []).filter(g => !myGroupIds().has(g)).length;
+  if (on && !confirm(`¿Publicar “${it.title}”?\n\nLos demás maestros podrán verlo y ${kind === "e" ? "usar una copia en sus clases" : "asignarlo a sus clases"}. Solo tú podrás editarlo o borrarlo.`)) return;
+  if (!on && !confirm(`¿Hacer privado “${it.title}”?\n\nLos demás maestros ya no lo verán en la biblioteca.${others ? `\nOjo: ya está asignado en ${others === 1 ? "una clase" : others + " clases"} de otros maestros; esos alumnos lo seguirán viendo.` : ""}`)) return;
+  try {
+    await updateDoc(doc(db, kind === "e" ? "exams" : "materials", id), { shared: on });
+    it.shared = on;
+    render();
+  } catch (err) { alert("No se pudo cambiar (" + (err.code || err.message) + ")."); }
+}
 
 // ---------- Puntajes de un juego (solo tus alumnos) ----------
 async function showScores(m) {
@@ -294,7 +321,7 @@ async function copyExam(x, picked) {
       title: x.title, unit: x.unit || "", mode: x.mode, timeLimitMin: x.timeLimitMin || 0, shuffle: !!x.shuffle,
       questions: x.questions || [], questionCount: x.questionCount || (x.questions || []).length,
       groupIds: picked, status: open ? "open" : "draft", visibleTo: open ? picked : [], resultsPublished: false,
-      copiedFrom: x.id, createdBy: me.uid, createdByName: meProfile.displayName || "", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+      copiedFrom: x.id, shared: false, createdBy: me.uid, createdByName: meProfile.displayName || "", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
     };
     await setDoc(ref, copy);
     await setDoc(doc(db, "examKeys", ref.id), { answers: key.answers || {}, overrides: {} });
@@ -403,6 +430,7 @@ function openEditor(m) {
   $("md-groups").innerHTML = groups.map(g => `<label><input type="checkbox" value="${g.id}" ${m?.groupIds.includes(g.id) ? "checked" : ""}> ${esc(g.name)}</label>`).join("")
     || `<span class="muted small">Aún no tienes clases.</span>`;
   $("md-delete").hidden = !m;
+  $("md-share").checked = m?.shared === true;
   $("md-error").textContent = "";
   syncKind();
   syncGame();
@@ -483,10 +511,11 @@ $("mat-form").addEventListener("submit", async e => {
         unit: withUnit ? unitTitle(bookId, unitId) : (bookId || editing.unitId ? deleteField() : (editing.unit || deleteField())),
         url: isFile || tpl ? deleteField() : url,
         file: fileMeta || deleteField(),
+        shared: $("md-share").checked,
         game: game || deleteField()
       });
     } else {
-      const data = { ...base, createdBy: me.uid, createdByName: meProfile.displayName || "", createdAt: serverTimestamp() };
+      const data = { ...base, shared: $("md-share").checked, createdBy: me.uid, createdByName: meProfile.displayName || "", createdAt: serverTimestamp() };
       if (bookId) data.bookId = bookId;
       if (withUnit) Object.assign(data, { unitId, unit: unitTitle(bookId, unitId) });
       if (game) data.game = game; else if (isFile) data.file = fileMeta; else data.url = url;

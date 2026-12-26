@@ -4,7 +4,7 @@
 //   livePlayers/{clase}/{uid} → { name, score, last: { ok, pts } }
 //   liveAnswers/{clase}/{q}/{uid} → { c, at }   (solo el profe las lee)
 // El profe (vivo.html?id=<juego>) lo proyecta; los alumnos entran desde su cuenta (vivo.html) y responden en su dispositivo.
-import { app, db, requireRole, applySiteName, esc, ownerOf } from "./firebase.js?v=c19f1cc2";
+import { app, db, requireRole, applySiteName, esc, ownerOf } from "./firebase.js?v=f03801f4";
 import { doc, getDoc, getDocs, collection, query, where, updateDoc, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { getDatabase, ref, set, update, get, remove, onValue, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { LIVE_COLORS, LIVE_SHAPES, livePoints, PODIUM_COINS } from "./juegos.js?v=988ad3d1";

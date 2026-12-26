@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
+import { getFirestore, doc, getDoc, collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { firebaseConfig, SITE_NAME, USER_DOMAIN, CALL_SERVER, ADMIN_UIDS } from "./firebase-config.js?v=8e6d6860";
 
 export const app = initializeApp(firebaseConfig);
@@ -21,6 +21,17 @@ export const isAdmin = uid => ADMIN_UIDS.includes(uid);
 export const ownerOf = g => g?.teacherId || ADMIN_UIDS[0];
 // Clases que se muestran en las herramientas: el administrador ve todas; cada maestro, las suyas
 export const visibleGroups = (list, uid) => isAdmin(uid) ? list : list.filter(g => ownerOf(g) === uid);
+// Materiales y exámenes: son privados de quien los creó hasta que los publica (shared: true).
+// Un maestro ve lo suyo y lo publicado por otros; el administrador, todo. extra = filtros adicionales (where…)
+export async function teacherVisible(name, uid, extra = []) {
+  const c = collection(db, name);
+  const snaps = isAdmin(uid)
+    ? [await getDocs(query(c, ...extra))]
+    : await Promise.all([getDocs(query(c, where("createdBy", "==", uid), ...extra)), getDocs(query(c, where("shared", "==", true), ...extra))]);
+  const out = new Map();
+  snaps.forEach(s => s.docs.forEach(d => out.set(d.id, { id: d.id, ...d.data() })));
+  return [...out.values()];
+}
 export const roleBadge = (profile, uid) => {
   const r = roleOf(profile, uid);
   return `<span class="role-badge role-${r.key}" title="Tipo de perfil">${r.icon} ${r.label}</span>`;

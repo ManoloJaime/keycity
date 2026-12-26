@@ -1,10 +1,10 @@
-import { db, requireRole, logout, applySiteName, esc, visibleGroups, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
+import { db, requireRole, logout, applySiteName, esc, visibleGroups, isAdmin, ownerOf, teacherVisible } from "./firebase.js?v=f03801f4";
 import { fmtDuration } from "./foco.js?v=018af87c";
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, query, where, writeBatch, increment
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
-import { mountTeacherNav } from "./profe-nav.js?v=16dc5eff";
+import { mountTeacherNav } from "./profe-nav.js?v=ea67bb0d";
 import { TYPE_LABEL, COINS_PER_EXAM, gradeAttempt, gradeQuestion, answerText, correctText, newId, seededShuffle } from "./grading.js?v=c8c985a1";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
@@ -32,20 +32,20 @@ document.querySelectorAll(".back").forEach(b => (b.onclick = () => { show("list"
 
 // =============== LISTA ===============
 async function loadList() {
-  const [g, e, t] = await Promise.all([getDocs(collection(db, "groups")), getDocs(collection(db, "exams")),
+  const [g, e, t] = await Promise.all([getDocs(collection(db, "groups")), teacherVisible("exams", me.uid),
     getDocs(query(collection(db, "users"), where("role", "==", "teacher")))]);
   const allGroups = g.docs.map(d => ({ id: d.id, ...d.data() }));
   groups = visibleGroups(allGroups, me.uid).sort((a, b) => sortEs(a.name, b.name));
   myGroups = allGroups.filter(x => ownerOf(x) === me.uid);
   teachers = t.docs.map(d => ({ id: d.id, ...d.data() }));
   // Cada maestro ve sus exámenes; el administrador, todos (con su autor)
-  exams = e.docs.map(d => ({ id: d.id, groupIds: [], ...d.data() }))
+  exams = e.map(d => ({ groupIds: [], ...d }))
     .filter(x => ADMIN || examOwner(x) === me.uid)
     .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
   $("exam-list").innerHTML = exams.length ? exams.map(x => `
     <div class="item">
       <div class="grow"><strong>${x.mode === "exam" ? "📝" : "🎯"} ${esc(x.title)}</strong>
-        <div class="meta">${esc(x.unit)} · ${x.questionCount} preguntas · ${x.groupIds.map(groupName).map(esc).join(", ")}${examOwner(x) !== me.uid ? ` · de ${esc(ownerName(x))}` : ""}${x.copiedFrom ? " · copia" : ""}</div></div>
+        <div class="meta">${esc(x.unit)} · ${x.questionCount} preguntas · ${x.groupIds.map(groupName).map(esc).join(", ")}${examOwner(x) !== me.uid ? ` · de ${esc(ownerName(x))}` : ""}${x.copiedFrom ? " · copia" : ""} · ${x.shared === true ? "🌐 publicado" : "🔒 privado"}</div></div>
       <span class="badge ${x.status}">${STATUS[x.status]}${x.resultsPublished ? " · publicado" : ""}</span>
       ${x.status === "draft" ? `<button class="btn btn-sm btn-primary" data-act="open" data-id="${x.id}">Publicar para alumnos</button>` : ""}
       ${x.status === "open" ? `<button class="btn btn-sm" data-act="close" data-id="${x.id}">Cerrar</button>` : ""}
@@ -254,7 +254,7 @@ $("e-save").onclick = async () => {
       await updateDoc(doc(db, "examKeys", ref.id), { answers: built.answers });
     } else {
       await setDoc(ref, { ...data, status: "draft", visibleTo: [], resultsPublished: false, createdAt: serverTimestamp(),
-        createdBy: me.uid, createdByName: meProfile.displayName || "" });
+        shared: false, createdBy: me.uid, createdByName: meProfile.displayName || "" });
       await setDoc(doc(db, "examKeys", ref.id), { answers: built.answers, overrides: {} });
     }
     show("list");
