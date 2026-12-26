@@ -244,6 +244,12 @@ export const EN_PROFE = {
   "Servidor de video (cada quien envía una vez)": "Video server (each person sends once)", "Directa entre navegadores (malla)": "Direct between browsers (mesh)", "Conexión:": "Connection:",
   "por TURN": "via TURN", "Envías:": "Sending:", "Ruta": "Route", "Con": "With", "Sin WebRTC": "No WebRTC", "No se pudieron sincronizar precios": "Prices couldn't be synced",
   "Pérdida mayor a 5 % o ping mayor a 300 ms = mala red de esa persona (o la tuya, si les pasa a todos).": "Loss over 5 % or ping over 300 ms = that person's network is bad (or yours, if it happens to everyone).",
+  "📥 Importar": "📥 Import", "Ese archivo no es un .json válido.": "That file isn't a valid .json.",
+  "El archivo no tiene el formato de un libro ni de un paquete de materiales.": "The file isn't a book or a materials package.", "Todo lo de este paquete ya está importado.": "Everything in this package is already imported.",
+  "Tus alumnos no verán nada hasta que lo publiques.": "Your students won't see anything until you publish it.", "Revisa que no hayas cambiado sus nombres en el libro.": "Check that you didn't rename them in the book.",
+  "Corrige el archivo y vuelve a importarlo.": "Fix the file and import it again.", "No encontré la unidad o el tema de:": "I couldn't find the unit or topic for:",
+  "Estos elementos están incompletos o su archivo pesa más de 700 KB:": "These items are incomplete or their file is bigger than 700 KB:",
+  "OJO: ya existe un libro con ese título; se creará otro aparte.": "NOTE: a book with that title already exists; a separate one will be created.",
   "👋 Greetings": "👋 Greetings", "❓ Questions": "❓ Questions", "💬 Answers": "💬 Answers", "😄 Reactions": "😄 Reactions", "📚 School": "📚 School"
 
 };
@@ -256,6 +262,11 @@ const dates = t => t.replace(/(?<![\wÁ-ú])(Dom|Lun|Mar|Mié|Jue|Vie|Sáb)(?![\
   .replace(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b/gi, m => MONTHS_LONG[m.toLowerCase()] || m).replace(/ de /g, " ");
 export const PATTERNS_PROFE = [
   // ---- Frases completas con nombres o números ----
+  [/^¿Importar "(.+)" con (\d+) unidades y (\d+) temas\?$/, "Import \"$1\" with $2 units and $3 topics?"],
+  [/^¿Importar a "(.+)"\?$/, "Import into \"$1\"?"], [/^(\d+) prácticas$/, "$1 practice activities"], [/^(\d+) juegos y archivos$/, "$1 games and files"],
+  [/^Importando (\d+) de (\d+)…$/, "Importing $1 of $2…"], [/^Primero importa el libro "(.+)"\.$/, "Import the book \"$1\" first."],
+  [/^Listo: (\d+) prácticas y (\d+) juegos y archivos importados\.$/, "Done: $1 practice activities and $2 games and files imported."],
+  [/^No se pudo terminar la importación \((.+)\)\. Puedes volver a importar el mismo archivo\.$/, "The import couldn't finish ($1). You can import the same file again."],
   [/^Próxima: (.+)$/, (m, t) => "Next: " + dates(t).replace("mañana", "tomorrow")],
   [/^(.+) · sin libro(.*)$/, (m, a, r) => `${trRest(a)} · no book${trRest(r)}`],
   [/^🚫 (.+)$/, (m, t) => "🚫 " + (t === "Sin clase" ? "No class" : t)],

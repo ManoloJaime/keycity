@@ -1,6 +1,6 @@
 import { db, requireRole, logout, applySiteName, esc, visibleGroups, teacherVisible } from "./firebase.js?v=f03801f4";
 import {
-  collection, doc, getDocs, addDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp,
+  collection, doc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, deleteField, writeBatch, serverTimestamp,
   query, where, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { newId } from "./grading.js?v=c8c985a1";
@@ -81,6 +81,92 @@ $("new-book").onclick = async () => {
   await loadBase();
   openBook(ref.id);
 };
+
+// ---------- Importar desde un archivo .json: un libro (unidades y temas) o un paquete de materiales ----------
+$("import-book").onclick = () => $("import-file").click();
+$("import-file").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return alert("Ese archivo no es un .json válido."); }
+  const btn = $("import-book"), label = btn.textContent;
+  btn.disabled = true;
+  try {
+    if (data?.kind === "materials") await importMaterials(data, t => (btn.textContent = t));
+    else if (data?.title && Array.isArray(data.units)) await importBook(data);
+    else alert("El archivo no tiene el formato de un libro ni de un paquete de materiales.");
+  } catch (err) {
+    console.error(err);
+    alert("No se pudo terminar la importación (" + (err.code || err.message) + "). Puedes volver a importar el mismo archivo.");
+  } finally { btn.disabled = false; btn.textContent = label; }
+};
+
+async function importBook(data) {
+  const topics = data.units.reduce((n, u) => n + (u.topics || []).length, 0);
+  const repeated = books.some(b => b.title === data.title) ? "\n\nOJO: ya existe un libro con ese título; se creará otro aparte." : "";
+  if (!confirm(`¿Importar "${data.title}" con ${data.units.length} unidades y ${topics} temas?${repeated}`)) return;
+  const ref = doc(collection(db, "books")), b = writeBatch(db);
+  b.set(ref, { title: String(data.title), level: data.level || "", color: data.color || COLORS[0], createdAt: serverTimestamp() });
+  data.units.forEach((u, i) => b.set(doc(collection(db, "books", ref.id, "units")), {
+    title: u.title || `Unit ${i + 1}`, order: i + 1,
+    topics: (u.topics || []).map(t => ({ id: newId(), title: t.title || "", pages: t.pages || "" }))
+  }));
+  await b.commit();
+  await loadBase();
+  openBook(ref.id);
+}
+
+// Prácticas → Exámenes y su tema del libro · Juegos y archivos → Materiales. Lo que ya exista se salta.
+const MAX_FILE_CHARS = 1000000; // un documento de Firestore guarda hasta ~1 MB
+async function importMaterials(data, progress) {
+  const bk = books.find(b => b.title === data.book);
+  if (!bk) return alert(`Primero importa el libro "${data.book}".`);
+  const { units: us, items: its } = await loadBook(bk.id, true);
+  const { practices: ps = [], materials: ms = [] } = data;
+  const unitOf = x => us.find(u => u.title === x.unitTitle);
+  const topicOf = x => unitOf(x)?.topics.find(t => t.title === x.topic);
+  const lost = [...ps.filter(p => !topicOf(p)), ...ms.filter(m => !unitOf(m))];
+  if (lost.length) return alert(`No encontré la unidad o el tema de:\n${lost.map(x => x.title).join("\n")}\n\nRevisa que no hayas cambiado sus nombres en el libro.`);
+  // Cada pregunta necesita su respuesta en el formato de Key City: answers[id] = { correct: … }
+  const bad = [...ps.filter(p => !Array.isArray(p.questions) || !p.questions.length || !p.answers || typeof p.answers !== "object"
+      || !p.questions.every(q => q?.id && ["mc", "fill", "match"].includes(q.type) && p.answers[q.id]?.correct !== undefined)),
+    ...ms.filter(m => !m.title || (m.data && String(m.data).length > MAX_FILE_CHARS))];
+  if (bad.length) return alert(`Estos elementos están incompletos o su archivo pesa más de 700 KB:\n${bad.map(x => x.title || "(sin título)").join("\n")}\n\nCorrige el archivo y vuelve a importarlo.`);
+  const mine = (await teacherVisible("materials", me.uid)).filter(m => m.bookId === bk.id && (m.createdBy || me.uid) === me.uid);
+  const newPs = ps.filter(p => !its.some(i => i.type === "practice" && i.title === p.title));
+  const newMs = ms.filter(m => !mine.some(x => x.title === m.title));
+  const total = newPs.length + newMs.length;
+  if (!total) return alert("Todo lo de este paquete ya está importado.");
+  if (!confirm(`¿Importar a "${bk.title}"?\n\n${newPs.length} prácticas\n${newMs.length} juegos y archivos\n\nTus alumnos no verán nada hasta que lo publiques.`)) return;
+  const author = { createdBy: me.uid, createdByName: meProfile.displayName || "", createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  let n = 0;
+  for (const p of newPs) {
+    progress(`Importando ${++n} de ${total}…`);
+    const u = unitOf(p), t = topicOf(p), prev = itemsOf(its, u.id, t.id);
+    const ex = doc(collection(db, "exams")), it = doc(collection(db, "books", bk.id, "items"));
+    const item = { type: "practice", unitId: u.id, topicId: t.id, title: p.title, description: p.description || "", url: "", examId: ex.id,
+      order: prev.length ? Math.max(...prev.map(i => i.order)) + 1 : 1, publishedTo: [] };
+    // Primero el examen (las reglas revisan que sea tuyo antes de aceptar su clave de respuestas)
+    await setDoc(ex, { title: p.title, unit: p.unit || u.title, mode: "practice", timeLimitMin: 0, shuffle: p.shuffle !== false, groupIds: [], questions: p.questions,
+      questionCount: p.questions.length, status: "draft", visibleTo: [], resultsPublished: false, shared: false, ...author });
+    await setDoc(doc(db, "examKeys", ex.id), { answers: p.answers, overrides: {} });
+    await setDoc(it, { ...item, createdAt: serverTimestamp() });
+    its.push({ id: it.id, ...item });
+  }
+  for (const { data: content, unitTitle, ...m } of newMs) {
+    progress(`Importando ${++n} de ${total}…`);
+    const u = us.find(x => x.title === unitTitle), ref = doc(collection(db, "materials"));
+    await setDoc(ref, { tags: [], ...m, bookId: bk.id, unitId: u.id, unit: u.title, groupIds: [], shared: false, ...author });
+    if (content) {
+      try { await setDoc(doc(db, "materialFiles", ref.id), { data: content }); }
+      catch (err) { await deleteDoc(ref).catch(() => {}); throw err; } // sin archivo no sirve: se reintenta al volver a importar
+    }
+  }
+  await loadBase();
+  await openBook(bk.id);
+  alert(`Listo: ${newPs.length} prácticas y ${newMs.length} juegos y archivos importados.`);
+}
 
 // =============== EDITOR DE LIBRO ===============
 async function openBook(id) {

@@ -221,7 +221,7 @@ export async function applyLanguage(lang, role = "student") {
   started = true;
   if (role === "teacher") {
     // Páginas del maestro: diccionario más grande (se carga solo si hace falta)
-    const p = await import("./i18n-profe.js?v=3c5a9e65");
+    const p = await import("./i18n-profe.js?v=4093d306");
     DICT = { ...EN, ...p.EN_PROFE }; PATS = [...p.PATTERNS_PROFE, ...PATTERNS]; SKIPSEL = SKIP + "," + p.SKIP_PROFE;
   }
   const t = tr(document.title); if (t) document.title = t.trim();
