@@ -1,6 +1,6 @@
 // Barra lateral del profe: Mi perfil, Mis clases, La Plaza, herramientas y Cerrar sesión.
 // Se pone en todas las páginas del profe. Se puede plegar (solo íconos); en celular se abre con ☰.
-import { app, db, esc, logout, roleBadge, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
+import { app, db, esc, logout, roleBadge, roleOf, isAdmin, ownerOf } from "./firebase.js?v=c19f1cc2";
 import { avatarHtml, lookOf, defaultColor } from "./avatar.js?v=336389a9";
 
 const $ = id => document.getElementById(id);
@@ -119,17 +119,27 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
   // Mensajes sin leer de tus alumnos (en segundo plano)
   const idle0 = window.requestIdleCallback || (fn => setTimeout(fn, 500));
   let stu = 0, staff = 0;
-  const paint = () => { const n = stu + staff, b = $("tnav-unread"); if (b) { b.hidden = !n; b.textContent = n > 99 ? "99+" : n; } };
-  idle0(() => Promise.all([import("./buzon.js"), myStudentIds(uid)]).then(([m, mine]) => {
+  const data = { dir: null, inbox: {}, staff: {} };
+  const fabUi = mountMessageFab(uid, () => data);
+  const paint = () => {
+    const n = stu + staff, txt = n > 99 ? "99+" : n;
+    for (const b of [$("tnav-unread"), $("fab-unread")]) if (b) { b.hidden = !n; b.textContent = txt; }
+    fabUi.render();
+  };
+  idle0(() => Promise.all([import("./buzon.js"), loadDirectory(uid)]).then(([m, dir]) => {
+    data.dir = dir || { ids: null, students: [], teachers: [] };
+    const mine = dir?.ids;
     m.watchTeacherInbox(raw => {
       // Solo las conversaciones con alumnos de tus clases
       const all = mine ? Object.fromEntries(Object.entries(raw).filter(([sid]) => mine.has(sid))) : raw;
+      data.inbox = all;
       stu = Object.values(all).reduce((a, x) => a + (Number(x?.unreadT) || 0), 0);
       paint();
       document.dispatchEvent(new CustomEvent("kc-inbox", { detail: all }));
     });
     // Mensajes de otros maestros
     m.watchStaffInbox(uid, all => {
+      data.staff = all;
       staff = Object.values(all).reduce((a, x) => a + (Number(x?.unread) || 0), 0);
       paint();
       document.dispatchEvent(new CustomEvent("kc-staff", { detail: all }));
@@ -143,14 +153,90 @@ export function mountTeacherNav({ user, profile, active = "", onLogout = logout 
   }
 }
 
-// Alumnos de tus clases (para no avisarte de los mensajes de los alumnos de otro maestro)
-async function myStudentIds(uid) {
+// Tus alumnos y los demás maestros (para el buzón y el botón de mensajes)
+async function loadDirectory(uid) {
   try {
     const { collection, getDocs, query, where } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js");
-    const [g, s] = await Promise.all([getDocs(collection(db, "groups")), getDocs(query(collection(db, "users"), where("role", "==", "student")))]);
-    const mine = new Set(g.docs.filter(d => ownerOf(d.data()) === uid).map(d => d.id));
-    return new Set(s.docs.filter(d => mine.has(d.data().groupId)).map(d => d.id));
+    const [g, s, t] = await Promise.all([
+      getDocs(collection(db, "groups")),
+      getDocs(query(collection(db, "users"), where("role", "==", "student"))),
+      getDocs(query(collection(db, "users"), where("role", "==", "teacher")))
+    ]);
+    const gname = Object.fromEntries(g.docs.filter(d => ownerOf(d.data()) === uid).map(d => [d.id, d.data().name]));
+    const students = s.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => gname[x.groupId] && x.active !== false)
+      .map(x => ({ id: x.id, name: x.displayName || x.username, sub: gname[x.groupId] + (x.username ? " · " + x.username : ""), kind: "s" }));
+    const teachers = t.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.id !== uid && x.active !== false)
+      .map(x => ({ id: x.id, name: x.displayName || x.email, sub: roleOf(x, x.id).label, kind: "t", profile: x }));
+    return { ids: new Set(students.map(x => x.id)), students, teachers };
   } catch (e) { console.warn(e); return null; }
+}
+
+// ---------- Botón flotante de mensajes (esquina inferior derecha) ----------
+function mountMessageFab(uid, getData) {
+  const fab = document.createElement("button");
+  fab.type = "button"; fab.className = "msg-fab"; fab.id = "msg-fab";
+  fab.setAttribute("aria-label", "Mensajes"); fab.title = "Mensajes";
+  fab.innerHTML = `<span aria-hidden="true">💬</span><span class="msg-fab-badge" id="fab-unread" hidden></span>`;
+  const panel = document.createElement("div");
+  panel.className = "msg-panel"; panel.hidden = true;
+  panel.setAttribute("role", "dialog"); panel.setAttribute("aria-label", "Mensajes");
+  panel.innerHTML = `
+    <div class="mp-head"><strong>💬 Mensajes</strong><button type="button" class="th-close" aria-label="Cerrar">✕</button></div>
+    <input class="mp-q" type="search" placeholder="✏️ Nuevo mensaje: busca a alguien…" aria-label="Buscar a quién escribir" autocomplete="off">
+    <div class="mp-list"><p class="muted small">Cargando…</p></div>`;
+  document.body.append(panel, fab);
+  const q = panel.querySelector(".mp-q"), list = panel.querySelector(".mp-list");
+  const norm = x => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const circle = c => c.kind === "t" ? avatarCircle(c.profile, c.id, 36) : lookCircle({}, defaultColor(c.id), 36);
+  const row = c => `<button type="button" class="mp-row" data-kind="${c.kind}" data-id="${c.id}">${circle(c)}
+      <span class="grow"><strong>${esc(c.name)}</strong><small>${c.last ? `${c.mineLast ? "Tú: " : ""}${esc(c.last)}` : (c.kind === "t" ? "🧑‍🏫 " : "🎒 ") + esc(c.sub)}</small></span>
+      ${c.unread ? `<span class="dot-badge">${c.unread}</span>` : ""}</button>`;
+  function render() {
+    const d = getData();
+    if (!d.dir) { list.innerHTML = `<p class="muted small">Cargando…</p>`; return; }
+    const all = [...d.dir.teachers, ...d.dir.students].map(c => {
+      const m = c.kind === "t" ? d.staff[c.id] : d.inbox[c.id];
+      return { ...c, unread: Number(c.kind === "t" ? m?.unread : m?.unreadT) || 0, lastAt: m?.lastAt || 0, last: m?.lastText || "",
+        mineLast: c.kind === "t" ? m?.lastFrom === uid : m?.lastFrom === "t" };
+    });
+    const term = norm(q.value.trim());
+    if (term) {
+      const hits = all.filter(c => norm(c.name + " " + c.sub).includes(term)).sort((a, b) => a.kind.localeCompare(b.kind) * -1 || a.name.localeCompare(b.name, "es"));
+      list.innerHTML = hits.length ? hits.slice(0, 40).map(row).join("") : `<p class="muted small">Nadie coincide con “${esc(q.value)}”.</p>`;
+      return;
+    }
+    const recent = all.filter(c => c.lastAt).sort((a, b) => b.unread - a.unread || b.lastAt - a.lastAt).slice(0, 12);
+    const rest = all.filter(c => !c.lastAt);
+    const sec = (t, arr) => arr.length ? `<p class="mp-sec">${t}</p>${arr.map(row).join("")}` : "";
+    list.innerHTML = (sec("Recientes", recent)
+      + sec("Maestros", rest.filter(c => c.kind === "t").sort((a, b) => a.name.localeCompare(b.name, "es")))
+      + sec("Alumnos", rest.filter(c => c.kind === "s").sort((a, b) => a.sub.localeCompare(b.sub, "es", { numeric: true }) || a.name.localeCompare(b.name, "es"))))
+      || `<p class="muted small">Todavía no tienes alumnos ni otros maestros.</p>`;
+  }
+  const open = on => {
+    panel.hidden = !on; fab.classList.toggle("on", on); fab.setAttribute("aria-expanded", on);
+    if (on) { q.value = ""; render(); q.focus(); }
+  };
+  fab.onclick = () => open(panel.hidden);
+  panel.querySelector(".th-close").onclick = () => open(false);
+  q.oninput = render;
+  q.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); list.querySelector(".mp-row")?.click(); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden) open(false); });
+  document.addEventListener("click", e => { if (!panel.hidden && !e.target.closest(".msg-panel, .msg-fab")) open(false); });
+  list.addEventListener("click", async e => {
+    const b = e.target.closest(".mp-row");
+    if (!b) return;
+    const d = getData(), m = await import("./buzon.js");
+    open(false);
+    if (b.dataset.kind === "t") {
+      const t = d.dir.teachers.find(x => x.id === b.dataset.id);
+      m.openStaffThread({ me: uid, other: t.id, title: t.name, subtitle: t.sub });
+    } else {
+      const st = d.dir.students.find(x => x.id === b.dataset.id);
+      m.openThread({ sid: st.id, who: "t", title: st.name, subtitle: st.sub });
+    }
+  });
+  return { render: () => { if (!panel.hidden) render(); } };
 }
 
 // Vuelve a dibujar el nombre y la imagen (después de editar el perfil)

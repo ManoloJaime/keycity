@@ -4,7 +4,7 @@ import {
   query, where, arrayUnion, arrayRemove
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js";
 import { newId } from "./grading.js?v=c8c985a1";
-import { mountTeacherNav } from "./profe-nav.js?v=545fafd5";
+import { mountTeacherNav } from "./profe-nav.js?v=1b670a14";
 
 const { user: me, profile: meProfile } = await requireRole("teacher");
 applySiteName();
