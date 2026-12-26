@@ -860,6 +860,7 @@ function renderProfile() {
   $("pf-msg").textContent = ""; $("pw-msg").textContent = "";
   $("cfg-fold").checked = document.body.classList.contains("tnav-collapsed");
   $("cfg-start").checked = pref("start") === "plaza";
+  $("cfg-lang").value = myProfile.lang === "en" ? "en" : "es";
   fetchLook(me.uid).then(drawCircle).catch(() => {});
 }
 const drawCircle = () => ($("pf-circle").innerHTML = avatarCircle({ ...draft, photo: draft.photoMode === "photo" ? draft.photo : "" }, me.uid, 120));
@@ -934,6 +935,20 @@ $("cfg-fold").onchange = e => {
   document.querySelector(".tnav-fold span").textContent = e.target.checked ? "»" : "«";
 };
 $("cfg-start").onchange = e => setPref("start", e.target.checked ? "plaza" : "");
+// Idioma de tus páginas: se guarda en tu perfil (sirve en cualquier computadora) y se recarga la página
+$("cfg-lang").onchange = async e => {
+  const lang = e.target.value;
+  e.target.disabled = true;
+  try {
+    await updateDoc(doc(db, "users", me.uid), { lang: lang === "en" ? "en" : deleteField() });
+    try { localStorage.setItem("kc-lang", JSON.stringify({ uid: me.uid, role: "teacher", lang })); } catch (err) { /* nada */ }
+    location.reload();
+  } catch (err) {
+    console.error(err);
+    alert("No se pudo cambiar el idioma (" + (err.code || err.message) + "). ¿Publicaste las reglas nuevas de Firestore?");
+    e.target.value = myProfile.lang === "en" ? "en" : "es"; e.target.disabled = false;
+  }
+};
 
 function renderGroupControls() {
   const opts = groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");

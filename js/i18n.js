@@ -192,19 +192,20 @@ const PATTERNS = [
   [/^Puedes volver a las (.+)$/, "You can come back at $1"]
 ];
 
+let DICT = EN, PATS = PATTERNS, SKIPSEL = SKIP;
 const norm = s => s.replace(/\s+/g, " ").trim();
 function tr(raw) {
   const s = norm(raw);
   if (!s) return null;
-  let out = EN[s];
-  if (out === undefined) for (const [re, rep] of PATTERNS) { if (re.test(s)) { out = s.replace(re, rep); break; } }
+  let out = DICT[s];
+  if (out === undefined) for (const [re, rep] of PATS) { if (re.test(s)) { out = s.replace(re, rep); break; } }
   if (out === undefined || out === s) return null;
   // conserva los espacios de los lados (para no pegar palabras)
   const lead = raw.match(/^\s*/)[0] ? " " : "", trail = raw.match(/\s*$/)[0] ? " " : "";
   return lead + out + trail;
 }
 const ATTRS = ["placeholder", "title", "aria-label"];
-function skip(el) { return !!el?.closest?.(SKIP); }
+function skip(el) { return !!el?.closest?.(SKIPSEL); }
 function walk(root) {
   if (root.nodeType === 3) { if (!skip(root.parentElement)) { const t = tr(root.nodeValue); if (t) root.nodeValue = t; } return; }
   if (root.nodeType !== 1 || skip(root)) return;
@@ -214,10 +215,15 @@ function walk(root) {
 }
 
 let started = false;
-export function applyLanguage(lang) {
+export async function applyLanguage(lang, role = "student") {
   document.documentElement.lang = lang === "en" ? "en" : "es";
   if (lang !== "en" || started) return;
   started = true;
+  if (role === "teacher") {
+    // Páginas del maestro: diccionario más grande (se carga solo si hace falta)
+    const p = await import("./i18n-profe.js?v=933999fb");
+    DICT = { ...EN, ...p.EN_PROFE }; PATS = [...p.PATTERNS_PROFE, ...PATTERNS]; SKIPSEL = SKIP + "," + p.SKIP_PROFE;
+  }
   const t = tr(document.title); if (t) document.title = t.trim();
   walk(document.body);
   new MutationObserver(list => {
@@ -232,21 +238,24 @@ export function applyLanguage(lang) {
   window.alert = wrap(window.alert); window.confirm = wrap(window.confirm); window.prompt = wrap(window.prompt);
 }
 
-// Alumno: el idioma de su clase (se recuerda en este navegador para aplicarlo al instante la próxima vez)
+// Alumno: el idioma de su clase. Maestro: el que eligió en Mi perfil.
+// Se recuerda en este navegador ({ uid, role, lang }) para aplicarlo al instante la próxima vez.
 const KEY = "kc-lang";
-try { if (localStorage.getItem(KEY) === "en") applyLanguage("en"); } catch (e) { /* sin almacenamiento */ }
+let cached = null;
+try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { cached = null; }
+if (cached?.lang === "en") applyLanguage("en", cached.role);
 (async () => {
   const user = await waitForUser();
   if (!user) return;
   const profile = await getProfile(user.uid).catch(() => null);
-  if (profile?.role !== "student" || !profile.groupId) {
-    try { localStorage.removeItem(KEY); } catch (e) { /* nada */ }
-    if (started) location.reload(); // en este navegador entró antes un alumno con inglés
-    return;
+  let lang = "es", role = profile?.role === "teacher" ? "teacher" : "student";
+  if (role === "teacher") lang = profile?.lang === "en" ? "en" : "es";
+  else if (profile?.groupId) {
+    const g = await getDoc(doc(db, "groups", profile.groupId)).catch(() => null);
+    lang = g?.data()?.lang === "en" ? "en" : "es";
   }
-  const g = await getDoc(doc(db, "groups", profile.groupId)).catch(() => null);
-  const lang = g?.data()?.lang === "en" ? "en" : "es";
-  try { localStorage.setItem(KEY, lang); } catch (e) { /* nada */ }
-  if (lang === "en") applyLanguage("en");
-  else if (started) location.reload(); // cambió de inglés a español
+  try { localStorage.setItem(KEY, JSON.stringify({ uid: user.uid, role, lang })); } catch (e) { /* nada */ }
+  const same = cached?.lang === lang && (lang !== "en" || cached?.role === role);
+  if (lang === "en" && !started) applyLanguage("en", role);
+  else if (started && !same) location.reload(); // cambió el idioma o es otra persona en este navegador
 })();
