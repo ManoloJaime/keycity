@@ -5,7 +5,7 @@ import { lookOf, defaultColor } from "./avatar.js?v=336389a9";
 import { ref as dbRef, get as dbGet, set as dbSet } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { gradeAttempt } from "./grading.js?v=c8c985a1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, deleteField,
   serverTimestamp, query, where, writeBatch
@@ -1107,6 +1107,17 @@ async function resetPassword(s, where, btn) {
   if (!confirm(`¿Darle a ${s.displayName} una contraseña nueva? La anterior dejará de funcionar.`)) return;
   if (btn) { btn.disabled = true; btn.textContent = "Cambiando…"; }
   try {
+    // Si hay copia guardada de la contraseña actual, se cambia directo (sin Apps Script)
+    const old = ADMIN ? await readPassword(s.id) : null;
+    if (old) {
+      try {
+        const cred = await signInWithEmailAndPassword(creatorAuth, `${s.username}@${USER_DOMAIN}`, old);
+        await updatePassword(cred.user, pw);
+        await savePassword(s.id, s, pw);
+        return showNewPassword(s, pw, where);
+      } catch (err) { console.warn("Cambio directo falló; se intenta con Apps Script", err); }
+      finally { await signOut(creatorAuth).catch(() => {}); }
+    }
     const cfg = (await getDoc(doc(db, "config", "sheets"))).data();
     if (!cfg?.url) throw new Error("Primero conecta el Apps Script de la escuela en 📝 Exámenes → Resultados → 📊 Google Sheets.");
     const res = await fetch(cfg.url, {
